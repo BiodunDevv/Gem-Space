@@ -4,7 +4,7 @@
     "slug": "gem-space",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/splash.png",
     "scheme": "gemspace",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
@@ -33,10 +33,18 @@
           "resizeMode": "contain",
           "backgroundColor": "#ffffff"
         }
-      ]
+      ],
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "4ee0dd81-5a47-44bc-99ba-a54de5c63068"
+      }
+    },
+    "owner": "biodun42"
   }
 }
