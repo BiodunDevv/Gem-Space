@@ -1,22 +1,25 @@
+import { AppColors } from "@/constants/AppColors";
+import { LinearGradient } from "expo-linear-gradient";
 import React, { useEffect, useRef } from "react";
 import {
+  ActivityIndicator,
   Animated,
   Dimensions,
   Easing,
   StyleSheet,
-  View,
   Text,
+  View,
 } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
-import { AppColors } from "@/constants/AppColors";
 
 const { width } = Dimensions.get("window");
 const DIAMOND_SIZE = width * 0.4;
 
 export default function LoadingScreen({
   onFinished,
+  message,
 }: {
-  onFinished: () => void;
+  onFinished?: () => void;
+  message?: string;
 }) {
   // Animation values
   const diamondOpacity = useRef(new Animated.Value(0)).current;
@@ -27,6 +30,7 @@ export default function LoadingScreen({
   const textTranslateY = useRef(new Animated.Value(20)).current;
   const subtitleOpacity = useRef(new Animated.Value(0)).current;
   const subtitleTranslateY = useRef(new Animated.Value(20)).current;
+  const pulseAnim = useRef(new Animated.Value(0.8)).current;
 
   useEffect(() => {
     // Animation sequence
@@ -91,13 +95,36 @@ export default function LoadingScreen({
           easing: Easing.out(Easing.back(1.5)),
         }),
       ]),
-
-      // Keep screen visible for a moment
-      Animated.delay(1200),
     ]).start(() => {
-      onFinished();
+      // Start pulsing animation for continuous feedback
+      startPulseAnimation();
+
+      // If onFinished is provided, call it after delay
+      if (onFinished) {
+        setTimeout(onFinished, 1200);
+      }
     });
   }, []);
+
+  // Create a continuous pulse animation
+  const startPulseAnimation = () => {
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 1,
+          duration: 1000,
+          useNativeDriver: true,
+          easing: Easing.inOut(Easing.ease),
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 0.8,
+          duration: 1000,
+          useNativeDriver: true,
+          easing: Easing.inOut(Easing.ease),
+        }),
+      ])
+    ).start();
+  };
 
   // Calculate rotation for the diamond
   const spin = diamondRotate.interpolate({
@@ -113,7 +140,11 @@ export default function LoadingScreen({
           styles.diamondContainer,
           {
             opacity: diamondOpacity,
-            transform: [{ scale: diamondScale }, { rotate: spin }],
+            transform: [
+              { scale: diamondScale },
+              { rotate: spin },
+              { scale: pulseAnim },
+            ],
           },
         ]}
       >
@@ -146,22 +177,15 @@ export default function LoadingScreen({
           },
         ]}
       >
-        AI-STUDENT ASSISTANT
+        {message || "AI-STUDENT ASSISTANT"}
       </Animated.Text>
 
-      {/* Loading dots */}
+      {/* Loading indicator */}
       <Animated.View
-        style={[styles.loadingDotsContainer, { opacity: subtitleOpacity }]}
+        style={[styles.loadingIndicatorContainer, { opacity: subtitleOpacity }]}
       >
-        <View
-          style={[styles.loadingDot, { backgroundColor: AppColors.primary }]}
-        />
-        <View
-          style={[styles.loadingDot, { backgroundColor: AppColors.accent }]}
-        />
-        <View
-          style={[styles.loadingDot, { backgroundColor: AppColors.secondary }]}
-        />
+        <ActivityIndicator size="small" color={AppColors.primary} />
+        <Text style={styles.loadingText}>Checking session...</Text>
       </Animated.View>
     </View>
   );
@@ -208,15 +232,18 @@ const styles = StyleSheet.create({
     color: AppColors.secondary,
     letterSpacing: 1,
   },
-  loadingDotsContainer: {
+  loadingIndicatorContainer: {
     flexDirection: "row",
+    alignItems: "center",
     marginTop: 40,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 20,
+    backgroundColor: "rgba(255,255,255,0.1)",
   },
-  loadingDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginHorizontal: 4,
-    opacity: 0.7,
+  loadingText: {
+    marginLeft: 10,
+    color: AppColors.accent,
+    fontSize: 14,
   },
 });

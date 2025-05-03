@@ -25,9 +25,9 @@ import { ThemedText } from "@/components/ThemedText";
 import OfflineBadge from "@/components/ui/OfflineBadge";
 import OfflineIndicator from "@/components/ui/OfflineIndicator";
 import { AppColors } from "@/constants/AppColors";
+import { useNetwork } from "@/contexts/NetworkContext";
 import { useAiStore } from "@/hooks/UseAiStore";
 import useAuth from "@/hooks/useAuthStore";
-import { useNetwork } from "@/contexts/NetworkContext";
 
 export default function DashboardScreen() {
   const { userData } = useAuth();
@@ -391,11 +391,11 @@ export default function DashboardScreen() {
               <Text style={styles.initialsText}>
                 {userData?.fullName
                   ? userData.fullName
-                    .split(" ")
-                    .map((name: string) => name[0])
-                    .join("")
-                    .substring(0, 2)
-                    .toUpperCase()
+                      .split(" ")
+                      .map((name: string) => name[0])
+                      .join("")
+                      .substring(0, 2)
+                      .toUpperCase()
                   : "U"}
               </Text>
             </View>
@@ -842,26 +842,20 @@ export default function DashboardScreen() {
         )}
 
         {/* Feature Cards Section Title */}
-        <View style={styles.sectionTitleContainer}>
-          <ThemedText style={styles.sectionTitle}>
-            {isAdmin
-              ? "Administration Tools"
-              : userData?.role === "lecturer"
-              ? "Teaching Tools"
-              : "Quick Access"}
-          </ThemedText>
-          <MaterialIcons
-            name={
-              isAdmin
-                ? "admin-panel-settings"
-                : userData?.role === "lecturer"
-                ? "school"
-                : "grid-view"
-            }
-            size={20}
-            color={colors.primary}
-          />
-        </View>
+        {userData?.role !== "admin" && (
+          <View style={styles.sectionTitleContainer}>
+            <ThemedText style={styles.sectionTitle}>
+              {userData?.role === "lecturer"
+                ? "Teaching Tools"
+                : "Quick Access"}
+            </ThemedText>
+            <MaterialIcons
+              name={userData?.role === "lecturer" ? "school" : "grid-view"}
+              size={20}
+              color={colors.primary}
+            />
+          </View>
+        )}
 
         {/* Regular User Feature Cards */}
         {!isAdmin && (

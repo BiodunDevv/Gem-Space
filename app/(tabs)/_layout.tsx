@@ -39,12 +39,7 @@ export default function TabLayout() {
 
   const colors = getRoleColors();
   const isAdmin = userData?.role === "admin";
-  const isLecturer = userData?.role === "lecturer";
-  const isStudent = userData?.role === "student";
 
-  const navigateToProfile = () => {
-    router.push("/profile");
-  };
 
 
   return (

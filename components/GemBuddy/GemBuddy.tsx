@@ -1,57 +1,48 @@
-import React, { useState, useRef, useEffect } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  TextInput,
-  TouchableOpacity,
-  ScrollView,
-  KeyboardAvoidingView,
-  Platform,
-  ActivityIndicator,
-  Image,
-  Alert,
-  Animated,
-  Easing,
-} from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
-import * as DocumentPicker from "expo-document-picker";
-import * as ImagePicker from "expo-image-picker";
-import {
-  Ionicons,
-  MaterialIcons,
-  FontAwesome5,
-  MaterialCommunityIcons,
-} from "@expo/vector-icons";
-import useAiStore, { Conversation, Message } from "@/hooks/UseAiStore";
-import useAuth from "@/hooks/useAuthStore";
 import { AppColors } from "@/constants/AppColors";
-import RecentChatsModal from "./RecentChatsModal";
-import QuizModal from "./QuizModal";
-import QuizResultView from "./QuizResultView";
-import * as Haptics from "expo-haptics";
-import { StatusBar } from "expo-status-bar";
-import { BlurView } from "expo-blur";
-import { useNavigation } from "@react-navigation/native";
-import { StackNavigationProp } from "@react-navigation/stack";
 import {
   getFormDataFileObject,
   processImageForUpload,
 } from "@/hooks/cloudinaryService";
+import useAiStore, { Conversation, Message } from "@/hooks/UseAiStore";
+import useAuth from "@/hooks/useAuthStore";
+import {
+  FontAwesome5,
+  Ionicons,
+  MaterialCommunityIcons,
+  MaterialIcons,
+} from "@expo/vector-icons";
+import { useNavigation } from "@react-navigation/native";
+import { BlurView } from "expo-blur";
+import * as DocumentPicker from "expo-document-picker";
+import * as Haptics from "expo-haptics";
 import { Image as ExpoImage } from "expo-image";
+import * as ImagePicker from "expo-image-picker";
+import { LinearGradient } from "expo-linear-gradient";
+import { StatusBar } from "expo-status-bar";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Animated,
+  Easing,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import QuizModal from "./QuizModal";
+import QuizResultView from "./QuizResultView";
+import RecentChatsModal from "./RecentChatsModal";
 
-type RootStackParamList = {
-  Home: undefined;
-  Chat: undefined;
-  Profile: undefined;
-  // Add other screens as needed
-};
-
-type NavigationProp = StackNavigationProp<RootStackParamList>;
 
 export default function GemBuddy() {
   // Add navigation at the top of your component
-  const navigation = useNavigation<NavigationProp>();
+  const navigation = useNavigation()
 
   // Animation values
   const fadeAnim = useRef(new Animated.Value(0)).current;

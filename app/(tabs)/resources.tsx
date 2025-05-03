@@ -2,6 +2,7 @@ import AdminCourse from "@/components/Courses/Admincourse";
 import ResourcesComponent from "@/components/Resources/Resources";
 import { AppColors } from "@/constants/AppColors";
 import useAuth from "@/hooks/useAuthStore";
+import { Stack } from "expo-router";
 import React from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -14,11 +15,11 @@ export default function Resources() {
 
   return (
     <>
-      {/* <Stack.Screen
+      <Stack.Screen
         options={{
           headerShown: true,
         }}
-      /> */}
+      />
 
       <View style={styles.container}>
         {isAdmin && <AdminCourse />}

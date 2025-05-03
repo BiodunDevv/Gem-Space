@@ -1,10 +1,10 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 import React, { useEffect, useRef } from "react";
 import {
   Animated,
-  SafeAreaView,
+  ScrollView,
   StyleSheet,
   TouchableOpacity,
   View,
@@ -53,11 +53,24 @@ export default function ScheduleScreen() {
         useNativeDriver: true,
       }),
     ]).start();
-  }, []);
+  }, [fadeAnim, translateY]);
 
   return (
     <>
-      <SafeAreaView style={[styles.container]}>
+      <Stack.Screen
+        options={{
+          headerShown: true,
+          headerTitle: "Schedule",
+          headerStyle: {
+            backgroundColor: colors.primary,
+          },
+          headerTintColor: "#FFFFFF",
+          headerTitleStyle: {
+            fontWeight: "bold",
+          },
+        }}
+      />
+      <ScrollView style={[styles.container]}>
         {isAdmin ? (
           // Admin Timetable Component
           <AdminTimetable />
@@ -125,7 +138,7 @@ export default function ScheduleScreen() {
             </View>
           </Animated.View>
         )}
-      </SafeAreaView>
+      </ScrollView>
     </>
   );
 }

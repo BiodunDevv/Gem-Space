@@ -1,7 +1,7 @@
-import { create } from "zustand";
-import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SecureStore from "expo-secure-store";
+import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
 
 // Import environment variables - Add fallback URL for development
 const API_URL = "https://gmbackend-kign.onrender.com";
@@ -156,49 +156,86 @@ export const useAuthStore = create<AuthState>()(
 
       initAuthState: async () => {
         try {
-          console.log("Initializing auth state...");
+          console.log("Fast initializing auth state...");
           set({ isLoading: true });
 
-          // Try to get token from secure storage
-          const storedToken = await SecureStore.getItemAsync("auth_token");
-          const storedRefreshToken = await SecureStore.getItemAsync(
-            "refresh_token"
-          );
+          // Optimistically set initialized to true to speed up UI rendering
+          set({ initialized: true });
 
-          console.log("Stored token exists:", !!storedToken);
+          // Try to get token from secure storage immediately
+          const tokenPromise = SecureStore.getItemAsync("auth_token");
+          const refreshTokenPromise = SecureStore.getItemAsync("refresh_token");
+
+          // Wait for both promises to resolve
+          const [storedToken, storedRefreshToken] = await Promise.all([
+            tokenPromise,
+            refreshTokenPromise,
+          ]);
+
+          console.log("Token fetch completed:", !!storedToken);
 
           if (storedToken) {
-            // Set token in state
+            // Set token in state immediately
             set({
               token: storedToken,
               refreshToken: storedRefreshToken,
             });
 
-            // Verify token with backend
-            const isValid = await get().checkAuthState();
-            console.log("Token validation result:", isValid);
+            // Start validation in background without waiting
+            setTimeout(async () => {
+              try {
+                // Race validation against a timeout to ensure we don't wait too long
+                const timeoutPromise = new Promise((resolve) =>
+                  setTimeout(() => resolve(false), 3000)
+                );
+                const validationPromise = get().checkAuthState();
 
+                const isValid = await Promise.race([
+                  validationPromise,
+                  timeoutPromise,
+                ]);
+                console.log("Background token validation result:", isValid);
+
+                // Update authentication state based on validation result
+                set({
+                  isAuthenticated: Boolean(isValid),
+                  isLoading: false,
+                });
+              } catch (error) {
+                // If validation fails, handle gracefully
+                console.error("Background validation error:", error);
+                set({
+                  isAuthenticated: false,
+                  isLoading: false,
+                });
+              }
+            }, 0);
+
+            // Return optimistically valid for immediate UI rendering
             set({
-              isAuthenticated: isValid,
+              isAuthenticated: true, // Optimistic authentication
               isLoading: false,
-              initialized: true,
             });
           } else {
+            // No token, so definitely not authenticated
             set({
               isAuthenticated: false,
+              token: null,
+              refreshToken: null,
+              userData: null,
               isLoading: false,
-              initialized: true,
             });
           }
         } catch (error) {
-          console.error("Error initializing auth:", error);
+          console.error("Error in fast auth initialization:", error);
           set({
             isAuthenticated: false,
             isLoading: false,
             error: "Failed to initialize authentication",
-            initialized: true,
           });
         }
+
+        return Promise.resolve();
       },
 
       signIn: async (credentials: SignInCredentials) => {

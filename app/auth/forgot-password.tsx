@@ -1,23 +1,22 @@
-import React, { useState, useRef, useEffect } from "react";
+import { MaterialIcons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
+import { LinearGradient } from "expo-linear-gradient";
+import { useRouter } from "expo-router";
+import React, { useEffect, useRef, useState } from "react";
 import {
-  View,
-  StyleSheet,
-  TextInput,
-  TouchableOpacity,
+  Animated,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  Animated,
-  ActivityIndicator,
+  StyleSheet,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
-import { MaterialIcons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import * as Haptics from "expo-haptics";
 
-import { AppColors } from "@/constants/AppColors";
 import { ThemedText } from "@/components/ThemedText";
+import { AppColors } from "@/constants/AppColors";
 import useAuth from "@/hooks/useAuthStore";
 
 const STEPS = {
@@ -30,7 +29,8 @@ const STEPS = {
 export default function ForgotPasswordScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { forgotPassword, resetPassword } = useAuth();
+  // Use loading state from auth store
+  const { forgotPassword, resetPassword, isLoading: authLoading } = useAuth();
 
   // Form state
   const [email, setEmail] = useState("");
@@ -38,8 +38,8 @@ export default function ForgotPasswordScreen() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
   const [currentStep, setCurrentStep] = useState(STEPS.EMAIL);
 
   // Animation values
@@ -48,6 +48,77 @@ export default function ForgotPasswordScreen() {
   const buttonAnim = useRef(new Animated.Value(0)).current;
   const backgroundAnim = useRef(new Animated.Value(0)).current;
   const logoScale = useRef(new Animated.Value(1)).current;
+  const errorAnim = useRef(new Animated.Value(0)).current;
+  const successAnim = useRef(new Animated.Value(0)).current;
+  const loadingDotsAnim = useRef(new Animated.Value(0)).current;
+  const buttonScaleAnim = useRef(new Animated.Value(1)).current;
+
+  // Animate error message entrance
+  useEffect(() => {
+    if (errorMessage) {
+      Animated.sequence([
+        Animated.timing(errorAnim, {
+          toValue: 1,
+          duration: 300,
+          useNativeDriver: true,
+        }),
+        Animated.timing(errorAnim, {
+          toValue: 0.95,
+          duration: 100,
+          useNativeDriver: true,
+        }),
+        Animated.timing(errorAnim, {
+          toValue: 1,
+          duration: 100,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    } else {
+      errorAnim.setValue(0);
+    }
+  }, [errorMessage, errorAnim]);
+
+  // Animate success message entrance
+  useEffect(() => {
+    if (successMessage) {
+      Animated.sequence([
+        Animated.timing(successAnim, {
+          toValue: 1,
+          duration: 300,
+          useNativeDriver: true,
+        }),
+        Animated.timing(successAnim, {
+          toValue: 0.95,
+          duration: 100,
+          useNativeDriver: true,
+        }),
+        Animated.timing(successAnim, {
+          toValue: 1,
+          duration: 100,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    } else {
+      successAnim.setValue(0);
+    }
+  }, [successMessage, successAnim]);
+
+  // Start loading animation when authLoading changes
+  useEffect(() => {
+    if (authLoading) {
+      // Create faster loading dots animation
+      Animated.loop(
+        Animated.timing(loadingDotsAnim, {
+          toValue: 1,
+          duration: 600,
+          useNativeDriver: true,
+        })
+      ).start();
+    } else {
+      // Stop animation
+      loadingDotsAnim.setValue(0);
+    }
+  }, [authLoading, loadingDotsAnim]);
 
   useEffect(() => {
     // Background gradient animation
@@ -114,6 +185,29 @@ export default function ForgotPasswordScreen() {
     ]).start();
   };
 
+  // Button press animation
+  const handlePressIn = () => {
+    Animated.spring(buttonScaleAnim, {
+      toValue: 0.95,
+      friction: 4,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const handlePressOut = () => {
+    Animated.spring(buttonScaleAnim, {
+      toValue: 1,
+      friction: 4,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  // Clear any displayed messages when input changes
+  const clearMessages = () => {
+    setErrorMessage("");
+    setSuccessMessage("");
+  };
+
   // Handle resend verification code
   const handleResendCode = async () => {
     if (!email) {
@@ -122,42 +216,29 @@ export default function ForgotPasswordScreen() {
       return;
     }
 
-    setIsLoading(true);
+    clearMessages();
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
     try {
+      // Pass email to forgotPassword function
       const response = await forgotPassword(email);
 
       if (!response) {
         setErrorMessage("Network error. Please check your connection.");
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-        setIsLoading(false);
         return;
       }
 
       if (response.ok) {
-        // Success animation
-        Animated.sequence([
-          Animated.timing(buttonAnim, {
-            toValue: 0.7,
-            duration: 150,
-            useNativeDriver: true,
-          }),
-          Animated.timing(buttonAnim, {
-            toValue: 1,
-            duration: 150,
-            useNativeDriver: true,
-          }),
-        ]).start();
-
-        setErrorMessage("");
+        // Show success message
+        setSuccessMessage("Reset code has been sent to your email");
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       } else {
         try {
           const data = await response.json();
-          setErrorMessage(data.message || "Failed to resend reset code");
+          setErrorMessage(data.message || "Failed to send reset code");
         } catch (jsonError) {
-          setErrorMessage("Failed to resend reset code");
+          setErrorMessage("Failed to send reset code");
         }
 
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -166,24 +247,27 @@ export default function ForgotPasswordScreen() {
       console.error("Resend code error:", error);
       setErrorMessage("An unexpected error occurred");
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-    } finally {
-      setIsLoading(false);
     }
   };
 
-  // Handle step navigation
+  // Handle step navigation with improved validation
   const handleNextStep = async () => {
-    setErrorMessage("");
+    clearMessages();
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setIsLoading(true);
 
     try {
       if (currentStep === STEPS.EMAIL) {
-        // Validate email
-        if (!email || !email.includes("@")) {
+        // Enhanced email validation
+        if (!email) {
+          setErrorMessage("Please enter your email address");
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+          return;
+        }
+
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(email)) {
           setErrorMessage("Please enter a valid email address");
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-          setIsLoading(false);
           return;
         }
 
@@ -193,7 +277,6 @@ export default function ForgotPasswordScreen() {
         if (!response) {
           setErrorMessage("Network error. Please check your connection.");
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-          setIsLoading(false);
           return;
         }
 
@@ -201,59 +284,58 @@ export default function ForgotPasswordScreen() {
           // Email validation success - move to token input step
           setCurrentStep(STEPS.RESET_TOKEN);
           animateStep();
+          setSuccessMessage("Reset code has been sent to your email");
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         } else {
           try {
             const data = await response.json();
             setErrorMessage(data.message || "Failed to send reset code");
           } catch (jsonError) {
-            setErrorMessage("Failed to send reset code");
+            setErrorMessage(
+              "Failed to send reset code. Please try again later."
+            );
           }
 
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         }
       } else if (currentStep === STEPS.RESET_TOKEN) {
         // Validate reset token
-        if (!resetToken || resetToken.trim().length < 6) {
+        if (!resetToken || resetToken.trim().length < 4) {
           setErrorMessage("Please enter the valid reset token from your email");
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-          setIsLoading(false);
           return;
         }
 
-        // Token validation - move to new password step
-        // Note: The token will be validated when we submit the actual reset
+        // Since we can't validate the token until the final step,
+        // we'll move to the password step and validate later
         setCurrentStep(STEPS.NEW_PASSWORD);
         animateStep();
+        setSuccessMessage("");
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       } else if (currentStep === STEPS.NEW_PASSWORD) {
         // Validate password
         if (newPassword.length < 6) {
           setErrorMessage("Password must be at least 6 characters");
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-          setIsLoading(false);
           return;
         }
 
         if (newPassword !== confirmPassword) {
           setErrorMessage("Passwords don't match");
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-          setIsLoading(false);
           return;
         }
 
-        // Call resetPassword API
-        // The backend expects the token as a URL parameter, not in the body
+        // Call resetPassword API with the required parameters
         const response = await resetPassword({
-          token: resetToken,
-          password: newPassword,
           email: email,
+          password: newPassword,
+          token: resetToken,
         });
 
         if (!response) {
           setErrorMessage("Network error. Please check your connection.");
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-          setIsLoading(false);
           return;
         }
 
@@ -268,11 +350,17 @@ export default function ForgotPasswordScreen() {
             router.replace("/auth/signin");
           }, 3000);
         } else {
+          // Handle specific error responses
           try {
             const data = await response.json();
-            setErrorMessage(data.message || "Password reset failed");
+            // Check for invalid token specifically
+            if (data.message && data.message.includes("token")) {
+              setErrorMessage(data.message || "Invalid or expired reset token");
+            } else {
+              setErrorMessage(data.message || "Password reset failed");
+            }
           } catch (jsonError) {
-            setErrorMessage("Failed to reset password");
+            setErrorMessage("Failed to reset password. Please try again.");
           }
 
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -280,10 +368,8 @@ export default function ForgotPasswordScreen() {
       }
     } catch (error) {
       console.error("Password reset flow error:", error);
-      setErrorMessage("An unexpected error occurred");
+      setErrorMessage("An unexpected error occurred. Please try again later.");
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-    } finally {
-      setIsLoading(false);
     }
   };
 
@@ -308,7 +394,10 @@ export default function ForgotPasswordScreen() {
                 style={styles.input}
                 placeholder="Email"
                 value={email}
-                onChangeText={setEmail}
+                onChangeText={(text) => {
+                  setEmail(text);
+                  clearMessages();
+                }}
                 keyboardType="email-address"
                 autoCapitalize="none"
                 placeholderTextColor="rgba(255,255,255,0.6)"
@@ -359,7 +448,10 @@ export default function ForgotPasswordScreen() {
                 style={styles.input}
                 placeholder="Reset Token"
                 value={resetToken}
-                onChangeText={setResetToken}
+                onChangeText={(text) => {
+                  setResetToken(text);
+                  clearMessages();
+                }}
                 autoCapitalize="none"
                 placeholderTextColor="rgba(255,255,255,0.6)"
               />
@@ -377,8 +469,13 @@ export default function ForgotPasswordScreen() {
             <TouchableOpacity
               style={styles.resendCode}
               onPress={handleResendCode}
-              disabled={isLoading}
+              disabled={authLoading}
             >
+              <MaterialIcons
+                name="refresh"
+                size={16}
+                color="rgba(255,255,255,0.7)"
+              />
               <ThemedText style={styles.resendCodeText}>
                 Didn&apos;t receive a token? Resend
               </ThemedText>
@@ -406,7 +503,10 @@ export default function ForgotPasswordScreen() {
                 style={styles.input}
                 placeholder="New Password"
                 value={newPassword}
-                onChangeText={setNewPassword}
+                onChangeText={(text) => {
+                  setNewPassword(text);
+                  clearMessages();
+                }}
                 secureTextEntry={!showPassword}
                 placeholderTextColor="rgba(255,255,255,0.6)"
               />
@@ -432,7 +532,10 @@ export default function ForgotPasswordScreen() {
                 style={styles.input}
                 placeholder="Confirm Password"
                 value={confirmPassword}
-                onChangeText={setConfirmPassword}
+                onChangeText={(text) => {
+                  setConfirmPassword(text);
+                  clearMessages();
+                }}
                 secureTextEntry={!showPassword}
                 placeholderTextColor="rgba(255,255,255,0.6)"
               />
@@ -467,9 +570,16 @@ export default function ForgotPasswordScreen() {
       case STEPS.SUCCESS:
         return (
           <View style={styles.successContainer}>
-            <View style={styles.successIconContainer}>
+            <Animated.View
+              style={[
+                styles.successIconContainer,
+                {
+                  transform: [{ scale: logoScale }],
+                },
+              ]}
+            >
               <LinearGradient
-                colors={["#36C5FF", "#4A8EFF"]}
+                colors={["#36D1D1", "#00796B"]}
                 style={styles.successIconGradient}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
@@ -488,7 +598,7 @@ export default function ForgotPasswordScreen() {
                   },
                 ]}
               />
-            </View>
+            </Animated.View>
 
             <ThemedText style={styles.successTitle}>
               Password Reset Successful
@@ -513,6 +623,20 @@ export default function ForgotPasswordScreen() {
         return "Reset Password";
       default:
         return "";
+    }
+  };
+
+  // Get loading text based on current step
+  const getLoadingText = () => {
+    switch (currentStep) {
+      case STEPS.EMAIL:
+        return "Sending...";
+      case STEPS.RESET_TOKEN:
+        return "Verifying...";
+      case STEPS.NEW_PASSWORD:
+        return "Resetting...";
+      default:
+        return "Processing...";
     }
   };
 
@@ -557,7 +681,7 @@ export default function ForgotPasswordScreen() {
       </Animated.View>
 
       <LinearGradient
-        colors={[AppColors.primary, "#3a4cb6"]}
+        colors={["#004D40", AppColors.primary, "#00897B"]}
         style={styles.background}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
@@ -593,11 +717,43 @@ export default function ForgotPasswordScreen() {
           ]}
         >
           <View style={styles.logoWrapper}>
-            <View style={styles.logoCircle}>
+            <LinearGradient
+              colors={["#00BFA5", "#00796B"]}
+              style={styles.logoCircle}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+            >
               <MaterialIcons name="lock-reset" size={40} color="#FFFFFF" />
-            </View>
-            <View style={styles.logoGlow} />
+            </LinearGradient>
+
+            {/* Inner glow effect */}
+            <View style={styles.logoInnerGlow} />
+
+            {/* Outer glow effect */}
+            <View style={styles.logoOuterGlow} />
           </View>
+
+          <Animated.Text
+            style={[
+              styles.appTitle,
+              {
+                opacity: logoAnim.interpolate({
+                  inputRange: [0, 0.7, 1],
+                  outputRange: [0, 0.5, 1],
+                }),
+                transform: [
+                  {
+                    translateY: logoAnim.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [10, 0],
+                    }),
+                  },
+                ],
+              },
+            ]}
+          >
+            PASSWORD RECOVERY
+          </Animated.Text>
         </Animated.View>
 
         {/* Form */}
@@ -618,10 +774,69 @@ export default function ForgotPasswordScreen() {
           ]}
         >
           {errorMessage ? (
-            <View style={styles.errorContainer}>
+            <Animated.View
+              style={[
+                styles.errorContainer,
+                {
+                  opacity: errorAnim,
+                  transform: [
+                    {
+                      translateY: errorAnim.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [-10, 0],
+                      }),
+                    },
+                  ],
+                },
+              ]}
+            >
               <MaterialIcons name="error-outline" size={20} color="#F44336" />
               <ThemedText style={styles.errorText}>{errorMessage}</ThemedText>
-            </View>
+              <TouchableOpacity
+                onPress={() => setErrorMessage("")}
+                style={styles.clearErrorButton}
+              >
+                <MaterialIcons
+                  name="close"
+                  size={16}
+                  color="rgba(255,255,255,0.5)"
+                />
+              </TouchableOpacity>
+            </Animated.View>
+          ) : null}
+
+          {successMessage ? (
+            <Animated.View
+              style={[
+                styles.successMsgContainer,
+                {
+                  opacity: successAnim,
+                  transform: [
+                    {
+                      translateY: successAnim.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [-10, 0],
+                      }),
+                    },
+                  ],
+                },
+              ]}
+            >
+              <MaterialIcons name="check-circle" size={20} color="#4CAF50" />
+              <ThemedText style={styles.successMsgText}>
+                {successMessage}
+              </ThemedText>
+              <TouchableOpacity
+                onPress={() => setSuccessMessage("")}
+                style={styles.clearSuccessButton}
+              >
+                <MaterialIcons
+                  name="close"
+                  size={16}
+                  color="rgba(255,255,255,0.5)"
+                />
+              </TouchableOpacity>
+            </Animated.View>
           ) : null}
 
           {renderStepContent()}
@@ -635,6 +850,7 @@ export default function ForgotPasswordScreen() {
               {
                 opacity: buttonAnim,
                 transform: [
+                  { scale: buttonScaleAnim },
                   {
                     translateY: buttonAnim.interpolate({
                       inputRange: [0, 1],
@@ -646,9 +862,14 @@ export default function ForgotPasswordScreen() {
             ]}
           >
             <TouchableOpacity
-              style={[styles.actionButton, isLoading && styles.disabledButton]}
+              style={[
+                styles.actionButton,
+                authLoading && styles.disabledButton,
+              ]}
               onPress={handleNextStep}
-              disabled={isLoading}
+              disabled={authLoading}
+              onPressIn={handlePressIn}
+              onPressOut={handlePressOut}
               activeOpacity={0.8}
             >
               <LinearGradient
@@ -657,12 +878,71 @@ export default function ForgotPasswordScreen() {
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
               >
-                {isLoading ? (
+                {authLoading ? (
                   <View style={styles.loadingContainer}>
-                    <ActivityIndicator size="small" color={AppColors.primary} />
+                    <Animated.View
+                      style={[
+                        styles.loadingDot,
+                        {
+                          opacity: loadingDotsAnim.interpolate({
+                            inputRange: [0, 0.33, 0.66, 1],
+                            outputRange: [0.3, 1, 0.5, 0.3],
+                          }),
+                          transform: [
+                            {
+                              scale: loadingDotsAnim.interpolate({
+                                inputRange: [0, 0.33, 0.66, 1],
+                                outputRange: [0.7, 1.3, 0.9, 0.7],
+                              }),
+                            },
+                          ],
+                        },
+                      ]}
+                    />
+                    <Animated.View
+                      style={[
+                        styles.loadingDot,
+                        {
+                          opacity: loadingDotsAnim.interpolate({
+                            inputRange: [0, 0.33, 0.66, 1],
+                            outputRange: [0.5, 0.3, 1, 0.5],
+                          }),
+                          transform: [
+                            {
+                              scale: loadingDotsAnim.interpolate({
+                                inputRange: [0, 0.33, 0.66, 1],
+                                outputRange: [0.9, 0.7, 1.3, 0.9],
+                              }),
+                            },
+                          ],
+                        },
+                      ]}
+                    />
+                    <Animated.View
+                      style={[
+                        styles.loadingDot,
+                        {
+                          opacity: loadingDotsAnim.interpolate({
+                            inputRange: [0, 0.33, 0.66, 1],
+                            outputRange: [0.5, 0.5, 0.3, 1],
+                          }),
+                          transform: [
+                            {
+                              scale: loadingDotsAnim.interpolate({
+                                inputRange: [0, 0.33, 0.66, 1],
+                                outputRange: [0.9, 0.9, 0.7, 1.3],
+                              }),
+                            },
+                          ],
+                        },
+                      ]}
+                    />
+                    <ThemedText style={[styles.buttonText, { marginLeft: 10 }]}>
+                      {getLoadingText()}
+                    </ThemedText>
                   </View>
                 ) : (
-                  <>
+                  <View style={styles.buttonContentContainer}>
                     <ThemedText style={styles.buttonText}>
                       {getButtonText()}
                     </ThemedText>
@@ -671,7 +951,7 @@ export default function ForgotPasswordScreen() {
                       size={20}
                       color={AppColors.primary}
                     />
-                  </>
+                  </View>
                 )}
               </LinearGradient>
             </TouchableOpacity>
@@ -754,28 +1034,63 @@ const styles = StyleSheet.create({
   },
   logoWrapper: {
     position: "relative",
-    marginBottom: 20,
+    marginBottom: 24,
+    alignItems: "center",
+    justifyContent: "center",
+    height: 120,
+    width: 120,
   },
   logoCircle: {
-    width: 90,
-    height: 90,
-    borderRadius: 55,
-    backgroundColor: "rgba(255,255,255,0.25)",
+    width: 100,
+    height: 100,
+    borderRadius: 50,
     justifyContent: "center",
     alignItems: "center",
-    borderWidth: 3,
-    borderColor: "rgba(255,255,255,0.1)",
+    borderWidth: 2,
+    borderColor: "rgba(255,255,255,0.2)",
+    shadowColor: "#004D40",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 8,
+    zIndex: 2,
   },
-  logoGlow: {
+  logoInnerGlow: {
     position: "absolute",
     width: 110,
     height: 110,
-    borderRadius: 65,
+    borderRadius: 55,
     backgroundColor: "transparent",
     borderWidth: 2,
+    borderColor: "rgba(255,255,255,0.15)",
+    top: 5,
+    left: 5,
+    zIndex: 1,
+  },
+  logoOuterGlow: {
+    position: "absolute",
+    width: 130,
+    height: 130,
+    borderRadius: 65,
+    backgroundColor: "transparent",
+    borderWidth: 1,
     borderColor: "rgba(255,255,255,0.1)",
-    top: -10,
-    left: -10,
+    top: -5,
+    left: -5,
+    zIndex: 1,
+    shadowColor: "#00BFA5",
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.5,
+    shadowRadius: 15,
+  },
+  appTitle: {
+    fontSize: 22,
+    fontWeight: "bold",
+    color: "#FFFFFF",
+    letterSpacing: 1,
+    textShadowColor: "rgba(0,0,0,0.3)",
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 4,
   },
   formContainer: {
     width: "100%",
@@ -787,6 +1102,9 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     marginBottom: 10,
     textAlign: "center",
+    textShadowColor: "rgba(0,0,0,0.15)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
   },
   formDescription: {
     fontSize: 16,
@@ -802,11 +1120,34 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 12,
     marginBottom: 16,
+    borderLeftWidth: 3,
+    borderLeftColor: "#F44336",
   },
   errorText: {
     color: "#FFFFFF",
     marginLeft: 8,
     flex: 1,
+  },
+  clearErrorButton: {
+    padding: 4,
+  },
+  successMsgContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(76, 175, 80, 0.2)",
+    padding: 12,
+    borderRadius: 12,
+    marginBottom: 16,
+    borderLeftWidth: 3,
+    borderLeftColor: "#4CAF50",
+  },
+  successMsgText: {
+    color: "#FFFFFF",
+    marginLeft: 8,
+    flex: 1,
+  },
+  clearSuccessButton: {
+    padding: 4,
   },
   inputContainer: {
     flexDirection: "row",
@@ -834,30 +1175,47 @@ const styles = StyleSheet.create({
   actionButton: {
     borderRadius: 12,
     overflow: "hidden",
-    elevation: 4,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
+    borderWidth: 1.5,
+    borderColor: "rgba(255, 255, 255, 0.5)",
+    shadowColor: "#004D40",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.3,
+    shadowRadius: 14,
+    elevation: 10,
   },
   disabledButton: {
-    opacity: 0.7,
+    opacity: 0.8,
   },
   buttonGradient: {
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
-    paddingVertical: 16,
+    paddingVertical: 17,
+  },
+  buttonContentContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
   },
   buttonText: {
     color: AppColors.primary,
     fontSize: 16,
-    fontWeight: "600",
-    marginRight: 8,
+    fontWeight: "700",
+    marginRight: 10,
+    letterSpacing: 0.5,
   },
   loadingContainer: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
+    padding: 6,
+  },
+  loadingDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: AppColors.primary,
+    marginHorizontal: 3,
   },
   backToLogin: {
     flexDirection: "row",
@@ -871,14 +1229,18 @@ const styles = StyleSheet.create({
     marginLeft: 4,
   },
   resendCode: {
+    flexDirection: "row",
+    alignItems: "center",
     alignSelf: "center",
-    marginTop: 8,
-    padding: 6,
+    marginTop: 10,
+    padding: 8,
+    borderRadius: 8,
+    backgroundColor: "rgba(255,255,255,0.1)",
   },
   resendCodeText: {
     color: "rgba(255,255,255,0.8)",
     fontSize: 14,
-    textDecorationLine: "underline",
+    marginLeft: 6,
   },
   passwordStrengthContainer: {
     marginTop: 8,
@@ -934,11 +1296,15 @@ const styles = StyleSheet.create({
   },
   successContainer: {
     alignItems: "center",
-    padding: 16,
+    padding: 20,
   },
   successIconContainer: {
     marginBottom: 24,
     position: "relative",
+    height: 100,
+    width: 100,
+    justifyContent: "center",
+    alignItems: "center",
   },
   successIconGradient: {
     width: 80,
@@ -946,6 +1312,11 @@ const styles = StyleSheet.create({
     borderRadius: 40,
     justifyContent: "center",
     alignItems: "center",
+    shadowColor: "#00796B",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 8,
   },
   successIconRing: {
     position: "absolute",
@@ -953,20 +1324,21 @@ const styles = StyleSheet.create({
     height: 100,
     borderRadius: 50,
     borderWidth: 2,
-    borderColor: "#FFFFFF",
-    top: -10,
-    left: -10,
+    borderColor: "#4CAF50",
+    top: 0,
+    left: 0,
   },
   successTitle: {
-    fontSize: 22,
+    fontSize: 24,
     fontWeight: "bold",
     color: "#FFFFFF",
     marginBottom: 12,
+    textAlign: "center",
   },
   successDescription: {
     fontSize: 16,
     color: "rgba(255,255,255,0.8)",
     textAlign: "center",
-    lineHeight: 22,
+    lineHeight: 24,
   },
 });

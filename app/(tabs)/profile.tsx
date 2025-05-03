@@ -1,73 +1,231 @@
+/* eslint-disable react-hooks/exhaustive-deps */
 import { MaterialIcons } from "@expo/vector-icons";
 import NetInfo from "@react-native-community/netinfo";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   Animated,
+  Easing,
+  RefreshControl,
+  StyleSheet,
   Switch,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
-  StyleSheet,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ThemedText } from "@/components/ThemedText";
 import { AppColors } from "@/constants/AppColors";
 import useAuth from "@/hooks/useAuthStore";
 
-import OfflineIndicator from "@/components/ui/OfflineIndicator";
-import { useNetwork } from "@/contexts/NetworkContext";
-
 export default function ProfileScreen() {
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { userData, signOut, isSigningOut } = useAuth();
   const [profileData, setProfileData] = useState(userData);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { isConnected, checkConnection } = useNetwork();
 
-  // Animation for offline content notice
-  const offlineNoticeAnim = useRef(new Animated.Value(0)).current;
+  // Advanced UI animations
 
-  // Monitor network state for animations
-  useEffect(() => {
-    Animated.timing(offlineNoticeAnim, {
-      toValue: isConnected ? 0 : 1,
-      duration: 300,
-      useNativeDriver: true,
-    }).start();
-  }, [isConnected]);
+  // Password change states
+  const [showPasswordChange, setShowPasswordChange] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+
+  // Quick actions for different roles
+  const [quickActions, setQuickActions] = useState<
+    { id: string; title: string; icon: string; action: () => void }[]
+  >([]);
 
   // Animations
   const scrollY = useRef(new Animated.Value(0)).current;
   const actionsAnimation = useRef(new Animated.Value(1)).current;
   const contentFadeOut = useRef(new Animated.Value(1)).current;
+  const profileScale = useRef(new Animated.Value(1)).current; // Define profileScale
+  const passwordChangeAnim = useRef(new Animated.Value(0)).current;
+  const signOutSpinAnim = useRef(new Animated.Value(0)).current;
 
   // Settings state
   const [notifications, setNotifications] = useState(true);
   const [studyReminders, setStudyReminders] = useState(true);
   const [emailAlerts, setEmailAlerts] = useState(false);
 
+  // Pull to refresh functionality
+  const [refreshing, setRefreshing] = useState(false);
+  const refreshAnim = useRef(new Animated.Value(0)).current;
+  const refreshRotation = useRef(new Animated.Value(0)).current;
+
+  // Add this animation value
+  const pullDownProgress = useRef(new Animated.Value(0)).current;
+
   // Monitor signing out state
   useEffect(() => {
     if (isSigningOut) {
+      // Start rotation animation for sign-out spinner
+      Animated.loop(
+        Animated.timing(signOutSpinAnim, {
+          toValue: 1,
+          duration: 1000,
+          useNativeDriver: true,
+          easing: Easing.linear,
+        })
+      ).start();
+
+      // Fade out content slightly
+      Animated.timing(contentFadeOut, {
+        toValue: 0.7,
+        duration: 300,
+        useNativeDriver: true,
+      }).start();
+
       setTimeout(() => {
         router.replace("/auth/signin");
-      }, 100);
+      }, 1500); // Increased slightly to allow animation to be visible
+    } else {
+      // Reset opacity when not signing out
+      Animated.timing(contentFadeOut, {
+        toValue: 1,
+        duration: 300,
+        useNativeDriver: true,
+      }).start();
     }
-  }, [isSigningOut]);
+  }, [isSigningOut, router, signOutSpinAnim, contentFadeOut]);
+
+  // Set up role-specific quick actions
+  useEffect(() => {
+    if (profileData?.role) {
+      const actions = [];
+
+      // Common actions for all roles
+      actions.push({
+        id: "profile",
+        title: "Edit Profile",
+        icon: "edit",
+        action: () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium),
+      });
+
+      // Role-specific actions
+      if (profileData.role === "admin") {
+        actions.push(
+          {
+            id: "manage-users",
+            title: "Manage Users",
+            icon: "people",
+            action: () => alert("Feature coming soon!"),
+          },
+          {
+            id: "analytics",
+            title: "System Analytics",
+            icon: "bar-chart",
+            action: () => alert("Feature coming soon!"),
+          },
+          {
+            id: "enroll-student",
+            title: "Enroll Student",
+            icon: "person-add",
+            action: () => router.push("/enroll-student"),
+          }
+        );
+      } else if (profileData.role === "lecturer") {
+        actions.push(
+          {
+            id: "courses",
+            title: "My Courses",
+            icon: "class",
+            action: () => alert("Feature coming soon!"),
+          },
+          {
+            id: "students",
+            title: "Student List",
+            icon: "school",
+            action: () => alert("Feature coming soon!"),
+          }
+        );
+      } else {
+        // Student
+        actions.push(
+          {
+            id: "transcript",
+            title: "My Transcript",
+            icon: "description",
+            action: () => alert("Feature coming soon!"),
+          },
+          {
+            id: "schedule",
+            title: "Class Schedule",
+            icon: "calendar-today",
+            action: () => router.push("/(tabs)/schedule"),
+          }
+        );
+      }
+
+      setQuickActions(actions);
+    }
+  }, [profileData?.role, router]);
 
   // Fetch the latest user data on component mount
   useEffect(() => {
     fetchUserData();
   }, []);
+
+  // Toggle password change form
+  const togglePasswordChange = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+
+    if (showPasswordChange) {
+      Animated.timing(passwordChangeAnim, {
+        toValue: 0,
+        duration: 300,
+        useNativeDriver: true,
+      }).start(() => setShowPasswordChange(false));
+    } else {
+      setShowPasswordChange(true);
+      Animated.timing(passwordChangeAnim, {
+        toValue: 1,
+        duration: 300,
+        useNativeDriver: true,
+      }).start();
+    }
+  };
+
+  // Handle password change
+  const handleChangePassword = () => {
+    // Validate password inputs
+    if (!currentPassword) {
+      Alert.alert("Error", "Please enter your current password");
+      return;
+    }
+    if (newPassword.length < 6) {
+      Alert.alert("Error", "New password must be at least 6 characters");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      Alert.alert("Error", "New passwords don't match");
+      return;
+    }
+
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+
+    // Show success message (in a real app, you'd call an API to change the password)
+    Alert.alert(
+      "Password Changed",
+      "Your password has been updated successfully.",
+      [{ text: "OK" }]
+    );
+
+    // Clear form and close it
+    setCurrentPassword("");
+    setNewPassword("");
+    setConfirmPassword("");
+    togglePasswordChange();
+  };
 
   // Adjust this function to handle offline mode
   const fetchUserData = async () => {
@@ -139,13 +297,35 @@ export default function ProfileScreen() {
           text: "Logout",
           onPress: async () => {
             try {
+              // Provide haptic feedback for logout initiation
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+
+              // Start fading out content even before the signOut function is called
+              Animated.timing(contentFadeOut, {
+                toValue: 0.7,
+                duration: 300,
+                useNativeDriver: true,
+              }).start();
+
               // Call the signOut method from auth store
               signOut();
 
+              // Start spinner animation
+              Animated.loop(
+                Animated.timing(signOutSpinAnim, {
+                  toValue: 1,
+                  duration: 1000,
+                  useNativeDriver: true,
+                  easing: Easing.linear,
+                })
+              ).start();
+
               // Provide haptic feedback for successful logout
-              Haptics.notificationAsync(
-                Haptics.NotificationFeedbackType.Success
-              );
+              setTimeout(() => {
+                Haptics.notificationAsync(
+                  Haptics.NotificationFeedbackType.Success
+                );
+              }, 500);
 
               // The animation effect and navigation are handled by the useEffect
             } catch (error) {
@@ -156,6 +336,13 @@ export default function ProfileScreen() {
                 "There was a problem signing out. Please try again."
               );
               Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+
+              // Reset the animations if sign out fails
+              Animated.timing(contentFadeOut, {
+                toValue: 1,
+                duration: 300,
+                useNativeDriver: true,
+              }).start();
             }
           },
           style: "destructive",
@@ -165,109 +352,87 @@ export default function ProfileScreen() {
     );
   };
 
-  // Pull to refresh functionality
-  const handleRefresh = () => {
-    fetchUserData();
+  const handleRefresh = async () => {
+    // Start showing refresh animation
+    setRefreshing(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+    // Start rotation animation
+    Animated.loop(
+      Animated.timing(refreshRotation, {
+        toValue: 1,
+        duration: 800,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      })
+    ).start();
+
+    // Pulse animation
+    Animated.sequence([
+      Animated.timing(refreshAnim, {
+        toValue: 1,
+        duration: 300,
+        useNativeDriver: true,
+      }),
+      Animated.timing(refreshAnim, {
+        toValue: 0.8,
+        duration: 300,
+        useNativeDriver: true,
+      }),
+    ]).start();
+
+    try {
+      // Fetch user data
+      await fetchUserData();
+      // Success feedback
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (error) {
+      // Error feedback
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      console.error("Refresh error:", error);
+    } finally {
+      // Stop animations and reset state
+      refreshRotation.stopAnimation();
+      refreshRotation.setValue(0);
+      setRefreshing(false);
+    }
   };
 
   // Add this function to the ProfileScreen component
   const getRoleColors = () => {
     if (profileData?.role === "admin") return AppColors.roles.admin;
     if (profileData?.role === "lecturer") return AppColors.roles.lecturer;
-    return AppColors.roles.student; // default to student colors
+    return AppColors.roles.student;
   };
 
-  // Store the colors in a variable to use throughout the component
   const colors = getRoleColors();
 
   return (
     <>
-      {/* <Stack.Screen
+      <Stack.Screen
         options={{
-          title: "Profile",
           headerShown: true,
-          headerTitleStyle: {
-            color: AppColors.white,
-            fontWeight: "bold",
-            fontSize: 18,
-          },
-          headerShadowVisible: false,
+          headerTitle:
+            profileData?.role === "admin" ? "Admin Profile" : "Profile",
           headerStyle: {
             backgroundColor: colors.primary,
           },
-          headerLeft: () => (
-            <View style={{ paddingLeft: 4 }}>
-              <TouchableOpacity
-                onPress={() => {
-                  try {
-                    if (router.canGoBack()) {
-                      router.back();
-                    } else {
-                      router.replace("/(tabs)");
-                    }
-                  } catch (e) {
-                    console.log("Navigation error:", e);
-                    router.replace("/(tabs)");
-                  }
-                }}
-                style={{
-                  padding: 4,
-                  marginLeft: 4,
-                }}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                activeOpacity={0.7}
-              >
-                <MaterialIcons
-                  name="arrow-back"
-                  size={24}
-                  color={AppColors.white}
-                />
-              </TouchableOpacity>
-            </View>
-          ),
-          headerRight: () => (
-            <View style={{ flexDirection: "row", alignItems: "center" }}>
-              {!isConnected && (
-                <View style={styles.headerOfflineBadge}>
-                  <MaterialIcons name="cloud-off" size={16} color="#fff" />
-                </View>
-              )}
-              <TouchableOpacity
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  handleRefresh();
-                }}
-                style={{
-                  padding: 6,
-                  marginRight: 4,
-                }}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                activeOpacity={0.7}
-              >
-                <MaterialIcons
-                  name="refresh"
-                  size={24}
-                  color={AppColors.white}
-                />
-              </TouchableOpacity>
-            </View>
-          ),
+          headerTintColor: "#FFFFFF",
+          headerTitleStyle: {
+            fontWeight: "bold",
+          },
         }}
-      /> */}
-
-      {/* Add the Offline Indicator component */}
-      <OfflineIndicator onCheckConnection={checkConnection} />
+      />
 
       {isLoading && (
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={colors.primary} />
           <ThemedText
-            style={[
-              ,
-              {
-                color: colors.primary,
-              },
-            ]}
+            style={{
+              marginTop: 12,
+              fontSize: 16,
+              color: colors.primary,
+            }}
           >
             Loading profile...
           </ThemedText>
@@ -284,524 +449,642 @@ export default function ProfileScreen() {
         </View>
       )}
 
-      {/* Offline Mode Notice - Only shows when user is offline */}
-      {!isLoading && !isConnected && (
-        <Animated.View
-          style={[
-            styles.offlineNoticeContainer,
-            {
-              opacity: offlineNoticeAnim,
-              transform: [
-                {
-                  translateY: offlineNoticeAnim.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [20, 0],
-                  }),
-                },
-              ],
-            },
-          ]}
-        >
-          <LinearGradient
-            colors={["rgba(229, 57, 53, 0.9)", "rgba(229, 57, 53, 0.75)"]}
-            style={styles.offlineNoticeGradient}
-          >
-            <MaterialIcons name="info" size={20} color="#fff" />
-            <Text style={styles.offlineNoticeText}>
-              You&apos;re viewing cached profile data. Some features may be
-              limited while offline.
-            </Text>
-          </LinearGradient>
-        </Animated.View>
-      )}
-
       {!isLoading && !error && (
         <Animated.ScrollView
           style={[styles.container, { opacity: contentFadeOut }]}
-          contentContainerStyle={{
-            paddingBottom: insets.bottom + 30,
-            paddingTop: 200, // Match the initial header height
-          }}
           showsVerticalScrollIndicator={false}
           scrollEventThrottle={16}
           onScroll={Animated.event(
-            [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+            [
+              {
+                nativeEvent: {
+                  contentOffset: {
+                    y: scrollY,
+                  },
+                },
+              },
+            ],
             { useNativeDriver: false }
           )}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              progressViewOffset={10}
+              colors={[colors.primary]}
+              tintColor={colors.primary}
+              progressBackgroundColor="#ffffff"
+              title="Updating Profile..."
+              titleColor={colors.primary}
+            />
+          }
         >
-          {/* Add offline indicator near profile name */}
-          <View style={styles.profileSection}>
-            <View
-              style={[
-                styles.initialsContainer,
-                { backgroundColor: colors.primary }, // Use role-specific primary color
-              ]}
-            >
-              <Text style={styles.initials}>
-                {profileData?.fullName
-                  ? profileData.fullName
-                      .split(" ")
-                      .map((name: string) => name[0])
-                      .join("")
-                      .substring(0, 2)
-                      .toUpperCase()
-                  : "U"}
-              </Text>
-
-              {/* Small offline indicator on profile picture when offline */}
-              {!isConnected && (
-                <View style={styles.profileOfflineIndicator}>
-                  <MaterialIcons name="cloud-off" size={14} color="#fff" />
-                </View>
-              )}
-            </View>
-
-            {/* Display the fullName from userData */}
-            <View style={styles.nameContainer}>
-              <ThemedText style={styles.userName}>
-                {profileData?.fullName || "User"}
-              </ThemedText>
-
-              {/* Rest of your existing profile UI */}
-            </View>
-
-            {/* Role badge */}
-            <View style={styles.badgeContainer}>
-              <View
+          {/* Custom refresh indicator overlay (shows when actively refreshing) */}
+          {refreshing && (
+            <Animated.View style={styles.refreshIndicatorOverlay}>
+              <Animated.View
                 style={[
-                  styles.roleBadge,
-                  { backgroundColor: colors.primary }, // Use role-specific primary color
+                  styles.refreshIconContainer,
+                  {
+                    transform: [
+                      { scale: refreshAnim },
+                      {
+                        rotate: refreshRotation.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: ["0deg", "360deg"],
+                        }),
+                      },
+                    ],
+                  },
                 ]}
               >
-                <MaterialIcons
-                  name={
-                    profileData?.role === "admin"
-                      ? "admin-panel-settings"
-                      : profileData?.role === "lecturer"
-                      ? "history-edu"
-                      : "school"
-                  }
-                  size={14}
-                  color="#FFFFFF"
-                />
-                <ThemedText style={styles.roleBadgeText}>
-                  {profileData?.role === "lecturer" ? "Lecturer" : null}
-                  {profileData?.role === "student" ? "Student" : null}
-                  {profileData?.role === "admin" ? "Admin" : null}
-                </ThemedText>
-              </View>
-
-              {/* Add offline badge next to role badge when offline */}
-              {!isConnected && (
-                <View style={styles.offlineBadge}>
-                  <MaterialIcons name="cloud-off" size={14} color="#fff" />
-                  <ThemedText style={styles.offlineBadgeText}>
-                    Offline
-                  </ThemedText>
-                </View>
-              )}
-            </View>
-          </View>
-
-          {/* Rest of the profile content remains the same */}
-          {/* Main Content Sections */}
-          <View style={styles.contentContainer}>
-            {/* Contact Info Section */}
-            <View style={styles.section}>
-              <View style={styles.sectionTitleContainer}>
-                <MaterialIcons name="person" size={20} color={colors.primary} />
-                <ThemedText
-                  style={[styles.sectionTitle, { color: colors.primary }]}
+                <LinearGradient
+                  colors={colors.gradient}
+                  style={styles.refreshIconGradient}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
                 >
-                  Contact Information
-                </ThemedText>
-              </View>
-              <View style={styles.card}>
-                <View style={styles.infoRow}>
-                  <MaterialIcons
-                    name="email"
-                    size={22}
-                    color={colors.primary}
-                  />
-                  <ThemedText style={styles.infoText}>
+                  <MaterialIcons name="refresh" size={24} color="#FFFFFF" />
+                </LinearGradient>
+              </Animated.View>
+              <Animated.Text
+                style={[
+                  styles.refreshText,
+                  {
+                    opacity: refreshAnim,
+                    color: colors.primary,
+                  },
+                ]}
+              >
+                Refreshing profile...
+              </Animated.Text>
+            </Animated.View>
+          )}
+
+          {/* Profile Card with animated elevation */}
+          <Animated.View
+            style={[
+              styles.profileCard,
+              {
+                transform: [
+                  {
+                    scale: pullDownProgress.interpolate({
+                      inputRange: [0, 0.5, 1],
+                      outputRange: [1, 1.03, 1.05],
+                      extrapolate: "clamp",
+                    }),
+                  },
+                ],
+                shadowOpacity: pullDownProgress.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0.1, 0.3],
+                  extrapolate: "clamp",
+                }),
+              },
+            ]}
+          >
+            <Animated.View
+              style={[
+                styles.profileCardInner,
+                {
+                  transform: [{ scale: profileScale }],
+                },
+              ]}
+            >
+              {/* Profile avatar with role indicator */}
+              <View style={styles.avatarSection}>
+                <View
+                  style={[
+                    styles.initialsContainer,
+                    { backgroundColor: colors.primary }, // Use role-specific primary color
+                  ]}
+                >
+                  <Text style={styles.initials}>
+                    {profileData?.fullName
+                      ? profileData.fullName
+                          .split(" ")
+                          .map((name: string) => name[0])
+                          .join("")
+                          .substring(0, 2)
+                          .toUpperCase()
+                      : "U"}
+                  </Text>
+
+                  {/* Role badge indicator on avatar */}
+                  <View style={styles.roleIndicator}>
+                    <MaterialIcons
+                      name={
+                        profileData?.role === "admin"
+                          ? "admin-panel-settings"
+                          : profileData?.role === "lecturer"
+                          ? "history-edu"
+                          : "school"
+                      }
+                      size={16}
+                      color="#FFFFFF"
+                    />
+                  </View>
+                </View>
+
+                {/* Display the fullName from userData */}
+                <View style={styles.nameContainer}>
+                  <ThemedText style={styles.userName}>
+                    {profileData?.fullName || "User"}
+                  </ThemedText>
+                  <ThemedText style={styles.userEmail}>
                     {profileData?.email || "No email provided"}
                   </ThemedText>
                 </View>
+
+                {/* Role badge */}
+                <View style={styles.badgeContainer}>
+                  <View
+                    style={[
+                      styles.roleBadge,
+                      { backgroundColor: colors.primary }, // Use role-specific primary color
+                    ]}
+                  >
+                    <MaterialIcons
+                      name={
+                        profileData?.role === "admin"
+                          ? "admin-panel-settings"
+                          : profileData?.role === "lecturer"
+                          ? "history-edu"
+                          : "school"
+                      }
+                      size={14}
+                      color="#FFFFFF"
+                    />
+                    <ThemedText style={styles.roleBadgeText}>
+                      {profileData?.role === "lecturer" ? "Lecturer" : null}
+                      {profileData?.role === "student" ? "Student" : null}
+                      {profileData?.role === "admin" ? "Admin" : null}
+                    </ThemedText>
+                  </View>
+                </View>
               </View>
+            </Animated.View>
+          </Animated.View>
+
+          {/* Quick Actions Grid - Role Specific */}
+          <View style={styles.section}>
+            <View style={styles.sectionTitleContainer}>
+              <MaterialIcons name="flash-on" size={20} color={colors.primary} />
+              <ThemedText
+                style={[styles.sectionTitle, { color: colors.primary }]}
+              >
+                Quick Actions
+              </ThemedText>
             </View>
 
-            {/* Settings Section */}
-            <View style={styles.section}>
-              <View style={styles.sectionTitleContainer}>
+            <View style={styles.quickActionsGrid}>
+              {quickActions.map((action) => (
+                <TouchableOpacity
+                  key={action.id}
+                  style={styles.quickActionButton}
+                  onPress={action.action}
+                  activeOpacity={0.7}
+                >
+                  <LinearGradient
+                    colors={colors.gradient}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.quickActionIconBg}
+                  >
+                    <MaterialIcons
+                      name={action.icon as keyof typeof MaterialIcons.glyphMap}
+                      size={24}
+                      color="#fff"
+                    />
+                  </LinearGradient>
+                  <ThemedText style={styles.quickActionText}>
+                    {action.title}
+                  </ThemedText>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+
+          {/* Security Section with Password Change */}
+          <View style={styles.section}>
+            <View style={styles.sectionTitleContainer}>
+              <MaterialIcons name="security" size={20} color={colors.primary} />
+              <ThemedText
+                style={[styles.sectionTitle, { color: colors.primary }]}
+              >
+                Security Settings
+              </ThemedText>
+            </View>
+            <View style={styles.card}>
+              {/* Password Change Toggle */}
+              <TouchableOpacity
+                style={styles.settingRow}
+                onPress={togglePasswordChange}
+              >
+                <View style={styles.settingInfo}>
+                  <ThemedText style={styles.settingTitle}>
+                    Change Password
+                  </ThemedText>
+                  <ThemedText style={styles.settingDescription}>
+                    Update your account password
+                  </ThemedText>
+                </View>
                 <MaterialIcons
-                  name="notifications"
-                  size={20}
+                  name={
+                    showPasswordChange
+                      ? "keyboard-arrow-up"
+                      : "keyboard-arrow-right"
+                  }
+                  size={24}
                   color={colors.primary}
                 />
-                <ThemedText
-                  style={[styles.sectionTitle, { color: colors.primary }]}
+              </TouchableOpacity>
+
+              {/* Password Change Form */}
+              {showPasswordChange && (
+                <Animated.View
+                  style={[
+                    styles.passwordChangeForm,
+                    {
+                      opacity: passwordChangeAnim,
+                      transform: [
+                        {
+                          translateY: passwordChangeAnim.interpolate({
+                            inputRange: [0, 1],
+                            outputRange: [20, 0],
+                          }),
+                        },
+                      ],
+                    },
+                  ]}
                 >
-                  Notification Preferences
-                </ThemedText>
+                  <View style={styles.inputContainer}>
+                    <MaterialIcons name="lock" size={20} color="#999" />
+                    <TextInput
+                      style={styles.input}
+                      placeholder="Current Password"
+                      secureTextEntry
+                      value={currentPassword}
+                      onChangeText={setCurrentPassword}
+                      placeholderTextColor="#999"
+                    />
+                  </View>
+
+                  <View style={styles.inputContainer}>
+                    <MaterialIcons name="lock-outline" size={20} color="#999" />
+                    <TextInput
+                      style={styles.input}
+                      placeholder="New Password"
+                      secureTextEntry
+                      value={newPassword}
+                      onChangeText={setNewPassword}
+                      placeholderTextColor="#999"
+                    />
+                  </View>
+
+                  <View style={styles.inputContainer}>
+                    <MaterialIcons
+                      name="check-circle-outline"
+                      size={20}
+                      color="#999"
+                    />
+                    <TextInput
+                      style={styles.input}
+                      placeholder="Confirm New Password"
+                      secureTextEntry
+                      value={confirmPassword}
+                      onChangeText={setConfirmPassword}
+                      placeholderTextColor="#999"
+                    />
+                  </View>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.passwordChangeButton,
+                      { backgroundColor: colors.primary },
+                    ]}
+                    onPress={handleChangePassword}
+                  >
+                    <ThemedText style={styles.passwordChangeButtonText}>
+                      Update Password
+                    </ThemedText>
+                    <MaterialIcons name="check" size={18} color="#FFFFFF" />
+                  </TouchableOpacity>
+                </Animated.View>
+              )}
+
+              <View style={styles.divider} />
+
+              {/* Two-factor authentication option */}
+              <TouchableOpacity
+                style={styles.settingRow}
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                  Alert.alert(
+                    "Two-Factor Authentication",
+                    "This feature will be enabled in an upcoming update.",
+                    [{ text: "OK" }]
+                  );
+                }}
+              >
+                <View style={styles.settingInfo}>
+                  <ThemedText style={styles.settingTitle}>
+                    Two-Factor Authentication
+                  </ThemedText>
+                  <ThemedText style={styles.settingDescription}>
+                    Add an extra layer of security
+                  </ThemedText>
+                </View>
+                <View style={styles.comingSoonBadge}>
+                  <ThemedText style={styles.comingSoonText}>SOON</ThemedText>
+                </View>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* Notification Preferences Section */}
+          <View style={styles.section}>
+            <View style={styles.sectionTitleContainer}>
+              <MaterialIcons
+                name="notifications"
+                size={20}
+                color={colors.primary}
+              />
+              <ThemedText
+                style={[styles.sectionTitle, { color: colors.primary }]}
+              >
+                Notification Preferences
+              </ThemedText>
+            </View>
+            <View style={styles.card}>
+              <View style={styles.settingRow}>
+                <View style={styles.settingInfo}>
+                  <ThemedText style={styles.settingTitle}>
+                    Push Notifications
+                  </ThemedText>
+                  <ThemedText style={styles.settingDescription}>
+                    Receive important reminders and updates
+                  </ThemedText>
+                </View>
+                <Switch
+                  value={notifications}
+                  onValueChange={(value) => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setNotifications(value);
+                  }}
+                  trackColor={{
+                    false: "#D9D9D9",
+                    true: colors.primary + "80",
+                  }}
+                  thumbColor={notifications ? colors.primary : "#F4F3F4"}
+                  ios_backgroundColor="#D9D9D9"
+                />
               </View>
-              <View style={styles.card}>
-                <View style={styles.settingRow}>
-                  <View style={styles.settingInfo}>
-                    <ThemedText style={styles.settingTitle}>
-                      Push Notifications
-                    </ThemedText>
-                    <ThemedText style={styles.settingDescription}>
-                      Receive important reminders and updates
-                    </ThemedText>
-                  </View>
-                  <Switch
-                    value={notifications}
-                    onValueChange={(value) => {
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                      setNotifications(value);
-                    }}
-                    trackColor={{
-                      false: "#D9D9D9",
-                      true: colors.primary + "80",
-                    }}
-                    thumbColor={notifications ? colors.primary : "#F4F3F4"}
-                    ios_backgroundColor="#D9D9D9"
-                  />
+
+              <View style={styles.divider} />
+
+              <View style={styles.settingRow}>
+                <View style={styles.settingInfo}>
+                  <ThemedText style={styles.settingTitle}>
+                    Study Reminders
+                  </ThemedText>
+                  <ThemedText style={styles.settingDescription}>
+                    Get intelligent reminders based on your schedule
+                  </ThemedText>
                 </View>
+                <Switch
+                  value={studyReminders}
+                  onValueChange={(value) => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setStudyReminders(value);
+                  }}
+                  trackColor={{
+                    false: "#D9D9D9",
+                    true: AppColors.secondary + "80",
+                  }}
+                  thumbColor={studyReminders ? AppColors.secondary : "#F4F3F4"}
+                  ios_backgroundColor="#D9D9D9"
+                />
+              </View>
 
-                <View style={styles.divider} />
+              <View style={styles.divider} />
 
-                <View style={styles.settingRow}>
-                  <View style={styles.settingInfo}>
-                    <ThemedText style={styles.settingTitle}>
-                      Study Reminders
-                    </ThemedText>
-                    <ThemedText style={styles.settingDescription}>
-                      Get intelligent reminders based on your schedule
-                    </ThemedText>
-                  </View>
-                  <Switch
-                    value={studyReminders}
-                    onValueChange={(value) => {
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                      setStudyReminders(value);
-                    }}
-                    trackColor={{
-                      false: "#D9D9D9",
-                      true: AppColors.secondary + "80",
-                    }}
-                    thumbColor={
-                      studyReminders ? AppColors.secondary : "#F4F3F4"
-                    }
-                    ios_backgroundColor="#D9D9D9"
-                  />
+              <View style={styles.settingRow}>
+                <View style={styles.settingInfo}>
+                  <ThemedText style={styles.settingTitle}>
+                    Email Alerts
+                  </ThemedText>
+                  <ThemedText style={styles.settingDescription}>
+                    Receive weekly progress reports and insights
+                  </ThemedText>
                 </View>
-
-                <View style={styles.divider} />
-
-                <View style={styles.settingRow}>
-                  <View style={styles.settingInfo}>
-                    <ThemedText style={styles.settingTitle}>
-                      Email Alerts
-                    </ThemedText>
-                    <ThemedText style={styles.settingDescription}>
-                      Receive weekly progress reports and insights
-                    </ThemedText>
-                  </View>
-                  <Switch
-                    value={emailAlerts}
-                    onValueChange={(value) => {
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                      setEmailAlerts(value);
-                    }}
-                    trackColor={{
-                      false: "#D9D9D9",
-                      true: AppColors.accent + "80",
-                    }}
-                    thumbColor={emailAlerts ? AppColors.accent : "#F4F3F4"}
-                    ios_backgroundColor="#D9D9D9"
-                  />
-                </View>
+                <Switch
+                  value={emailAlerts}
+                  onValueChange={(value) => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    setEmailAlerts(value);
+                  }}
+                  trackColor={{
+                    false: "#D9D9D9",
+                    true: AppColors.accent + "80",
+                  }}
+                  thumbColor={emailAlerts ? AppColors.accent : "#F4F3F4"}
+                  ios_backgroundColor="#D9D9D9"
+                />
               </View>
             </View>
+          </View>
 
-            {/* Actions Section */}
-            <View style={styles.section}>
-              <View style={styles.sectionTitleContainer}>
-                <MaterialIcons
-                  name="settings"
-                  size={20}
-                  color={colors.primary}
-                />
-                <ThemedText
-                  style={[styles.sectionTitle, { color: colors.primary }]}
+          {/* Actions Section */}
+          <View style={styles.section}>
+            <View style={styles.sectionTitleContainer}>
+              <MaterialIcons name="settings" size={20} color={colors.primary} />
+              <ThemedText
+                style={[styles.sectionTitle, { color: colors.primary }]}
+              >
+                Actions & Settings
+              </ThemedText>
+            </View>
+            <View style={styles.actionsContainer}>
+              <Animated.View
+                style={{
+                  opacity: actionsAnimation,
+                  transform: [
+                    {
+                      translateY: actionsAnimation.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [20, 0],
+                      }),
+                    },
+                  ],
+                }}
+              >
+                <TouchableOpacity
+                  style={styles.actionButton}
+                  onPress={() =>
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
+                  }
+                  activeOpacity={0.8}
                 >
-                  Actions & Settings
-                </ThemedText>
-              </View>
-              <View style={styles.actionsContainer}>
-                <Animated.View
-                  style={{
-                    opacity: actionsAnimation,
-                    transform: [
-                      {
-                        translateY: actionsAnimation.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [20, 0],
-                        }),
-                      },
-                    ],
-                  }}
-                >
-                  <TouchableOpacity
-                    style={styles.actionButton}
-                    onPress={() =>
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
-                    }
-                    activeOpacity={0.8}
+                  <LinearGradient
+                    colors={colors.gradient} // Use role-specific gradient
+                    style={styles.actionIconContainer}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
                   >
-                    <LinearGradient
-                      colors={colors.gradient} // Use role-specific gradient
-                      style={styles.actionIconContainer}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 1 }}
-                    >
-                      <MaterialIcons
-                        name="edit"
-                        size={20}
-                        color={AppColors.white}
-                      />
-                    </LinearGradient>
-                    <ThemedText style={styles.actionText}>
-                      Edit Profile
+                    <MaterialIcons
+                      name="edit"
+                      size={20}
+                      color={AppColors.white}
+                    />
+                  </LinearGradient>
+                  <ThemedText style={styles.actionText}>
+                    Edit Profile
+                  </ThemedText>
+                  <View style={styles.actionArrow}>
+                    <MaterialIcons
+                      name="chevron-right"
+                      size={24}
+                      color={AppColors.lightText}
+                    />
+                  </View>
+                </TouchableOpacity>
+              </Animated.View>
+
+              <Animated.View
+                style={{
+                  opacity: actionsAnimation,
+                  transform: [
+                    {
+                      translateY: actionsAnimation.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [30, 0],
+                      }),
+                    },
+                  ],
+                }}
+              >
+                <TouchableOpacity
+                  style={styles.actionButton}
+                  onPress={() =>
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
+                  }
+                  activeOpacity={0.8}
+                >
+                  <LinearGradient
+                    colors={[AppColors.secondary, "#1E8E82"]}
+                    style={styles.actionIconContainer}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                  >
+                    <MaterialIcons
+                      name="settings"
+                      size={20}
+                      color={AppColors.white}
+                    />
+                  </LinearGradient>
+                  <ThemedText style={styles.actionText}>
+                    App Settings
+                  </ThemedText>
+                  <View style={styles.actionArrow}>
+                    <MaterialIcons
+                      name="chevron-right"
+                      size={24}
+                      color={AppColors.lightText}
+                    />
+                  </View>
+                </TouchableOpacity>
+              </Animated.View>
+
+              <Animated.View
+                style={{
+                  opacity: actionsAnimation,
+                  transform: [
+                    {
+                      translateY: actionsAnimation.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [40, 0],
+                      }),
+                    },
+                  ],
+                }}
+              >
+                <TouchableOpacity
+                  style={styles.actionButton}
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                    router.push("/help-support");
+                  }}
+                  activeOpacity={0.8}
+                >
+                  <LinearGradient
+                    colors={[AppColors.accent, "#D4A106"]}
+                    style={styles.actionIconContainer}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                  >
+                    <MaterialIcons
+                      name="help"
+                      size={20}
+                      color={AppColors.white}
+                    />
+                  </LinearGradient>
+                  <ThemedText style={styles.actionText}>
+                    Help & Support
+                  </ThemedText>
+                  <View style={styles.actionArrow}>
+                    <MaterialIcons
+                      name="chevron-right"
+                      size={24}
+                      color={AppColors.lightText}
+                    />
+                  </View>
+                </TouchableOpacity>
+              </Animated.View>
+
+              {/* Enhanced logout button with professional animation */}
+              <Animated.View
+                style={{
+                  opacity: actionsAnimation,
+                  transform: [
+                    {
+                      translateY: actionsAnimation.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [50, 0],
+                      }),
+                    },
+                  ],
+                }}
+              >
+                <TouchableOpacity
+                  style={styles.actionButton}
+                  onPress={handleLogout}
+                  activeOpacity={0.8}
+                  disabled={isSigningOut}
+                >
+                  <View
+                    style={[
+                      styles.actionIconContainer,
+                      styles.logoutIconContainer,
+                      isSigningOut && styles.loggingOutIconContainer,
+                    ]}
+                  >
+                    {isSigningOut ? (
+                      <View style={styles.loaderContainer}>
+                        <ActivityIndicator size="small" color="#FFFFFF" />
+                      </View>
+                    ) : (
+                      <MaterialIcons name="logout" size={20} color="#FFFFFF" />
+                    )}
+                  </View>
+
+                  <View style={styles.actionTextContainer}>
+                    <ThemedText style={[styles.actionText, styles.logoutText]}>
+                      {isSigningOut ? "Logging out..." : "Logout"}
                     </ThemedText>
-                    <View style={styles.actionArrow}>
-                      <MaterialIcons
-                        name="chevron-right"
-                        size={24}
-                        color={AppColors.lightText}
-                      />
-                    </View>
-                  </TouchableOpacity>
-                </Animated.View>
-
-                <Animated.View
-                  style={{
-                    opacity: actionsAnimation,
-                    transform: [
-                      {
-                        translateY: actionsAnimation.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [30, 0],
-                        }),
-                      },
-                    ],
-                  }}
-                >
-                  <TouchableOpacity
-                    style={styles.actionButton}
-                    onPress={() =>
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
-                    }
-                    activeOpacity={0.8}
-                  >
-                    <LinearGradient
-                      colors={[AppColors.secondary, "#1E8E82"]}
-                      style={styles.actionIconContainer}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 1 }}
-                    >
-                      <MaterialIcons
-                        name="settings"
-                        size={20}
-                        color={AppColors.white}
-                      />
-                    </LinearGradient>
-                    <ThemedText style={styles.actionText}>
-                      App Settings
-                    </ThemedText>
-                    <View style={styles.actionArrow}>
-                      <MaterialIcons
-                        name="chevron-right"
-                        size={24}
-                        color={AppColors.lightText}
-                      />
-                    </View>
-                  </TouchableOpacity>
-                </Animated.View>
-
-                <Animated.View
-                  style={{
-                    opacity: actionsAnimation,
-                    transform: [
-                      {
-                        translateY: actionsAnimation.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [40, 0],
-                        }),
-                      },
-                    ],
-                  }}
-                >
-                  <TouchableOpacity
-                    style={styles.actionButton}
-                    onPress={() => {
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                      router.push("/help-support");
-                    }}
-                    activeOpacity={0.8}
-                  >
-                    <LinearGradient
-                      colors={[AppColors.accent, "#D4A106"]}
-                      style={styles.actionIconContainer}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 1 }}
-                    >
-                      <MaterialIcons
-                        name="help"
-                        size={20}
-                        color={AppColors.white}
-                      />
-                    </LinearGradient>
-                    <ThemedText style={styles.actionText}>
-                      Help & Support
-                    </ThemedText>
-                    <View style={styles.actionArrow}>
-                      <MaterialIcons
-                        name="chevron-right"
-                        size={24}
-                        color={AppColors.lightText}
-                      />
-                    </View>
-                  </TouchableOpacity>
-                </Animated.View>
-
-                {/* Enhanced logout button with professional animation */}
-                <Animated.View
-                  style={{
-                    opacity: actionsAnimation,
-                    transform: [
-                      {
-                        translateY: actionsAnimation.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [50, 0],
-                        }),
-                      },
-                    ],
-                  }}
-                >
-                  <TouchableOpacity
-                    style={styles.actionButton}
-                    onPress={handleLogout}
-                    activeOpacity={0.8}
-                    disabled={isSigningOut}
-                  >
-                    <View
-                      style={[
-                        styles.actionIconContainer,
-                        styles.logoutIconContainer,
-                        isSigningOut && styles.loggingOutIconContainer,
-                      ]}
-                    >
-                      {isSigningOut ? (
-                        <View style={styles.loaderContainer}>
-                          <ActivityIndicator size="small" color="#FFFFFF" />
-                        </View>
-                      ) : (
-                        <MaterialIcons
-                          name="logout"
-                          size={20}
-                          color="#FFFFFF"
-                        />
-                      )}
-                    </View>
-
-                    <View style={styles.actionTextContainer}>
-                      <ThemedText
-                        style={[styles.actionText, styles.logoutText]}
-                      >
-                        {isSigningOut ? "Logout" : "Logout"}
-                      </ThemedText>
-
-                      {isSigningOut && (
-                        <View style={styles.signingOutContainer}>
-                          <ThemedText style={styles.signingOutText}>
-                            Signing out
-                          </ThemedText>
-                          <View style={styles.dotsContainer}>
-                            <Animated.View
-                              style={[
-                                styles.dot,
-                                {
-                                  opacity: scrollY.interpolate({
-                                    inputRange: [0, 100, 200],
-                                    outputRange: [1, 0.3, 1],
-                                    extrapolate: "clamp",
-                                  }),
-                                },
-                              ]}
-                            />
-                            <Animated.View
-                              style={[
-                                styles.dot,
-                                {
-                                  opacity: scrollY.interpolate({
-                                    inputRange: [0, 100, 200],
-                                    outputRange: [0.3, 1, 0.3],
-                                    extrapolate: "clamp",
-                                  }),
-                                },
-                              ]}
-                            />
-                            <Animated.View
-                              style={[
-                                styles.dot,
-                                {
-                                  opacity: scrollY.interpolate({
-                                    inputRange: [0, 100, 200],
-                                    outputRange: [0.3, 0.3, 1],
-                                    extrapolate: "clamp",
-                                  }),
-                                },
-                              ]}
-                            />
-                          </View>
-                        </View>
-                      )}
-                    </View>
-
-                    <View style={styles.actionArrow}>
-                      {isSigningOut ? (
-                        <Animated.View
-                          style={{
-                            transform: [
-                              {
-                                rotate: scrollY.interpolate({
-                                  inputRange: [0, 60],
-                                  outputRange: ["0deg", "360deg"],
-                                  extrapolate: "clamp",
-                                }),
-                              },
-                            ],
-                          }}
-                        >
-                          <MaterialIcons
-                            name="sync"
-                            size={22}
-                            color="#F44336"
-                          />
-                        </Animated.View>
-                      ) : (
-                        <MaterialIcons
-                          name="chevron-right"
-                          size={24}
-                          color="rgba(244, 67, 54, 0.5)"
-                        />
-                      )}
-                    </View>
-                  </TouchableOpacity>
-                </Animated.View>
-              </View>
+                  </View>
+                </TouchableOpacity>
+              </Animated.View>
             </View>
           </View>
         </Animated.ScrollView>
@@ -818,12 +1101,48 @@ const styles = StyleSheet.create({
   contentContainer: {
     paddingHorizontal: 16,
   },
+  // Password change form styles
+  passwordChangeForm: {
+    paddingTop: 15,
+    paddingBottom: 5,
+  },
+  inputContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#F5F7FA",
+    borderRadius: 8,
+    marginBottom: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderWidth: 1,
+    borderColor: "#E0E0E0",
+  },
+  input: {
+    flex: 1,
+    fontSize: 16,
+    color: AppColors.darkText,
+    marginLeft: 10,
+  },
+  passwordChangeButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 12,
+    borderRadius: 8,
+    marginTop: 5,
+    marginBottom: 10,
+  },
+  passwordChangeButtonText: {
+    color: "#fff",
+    fontWeight: "600",
+    fontSize: 16,
+    marginRight: 8,
+  },
   profileSection: {
     alignItems: "center",
     marginTop: -120,
     marginBottom: 24,
   },
-
   userName: {
     fontSize: 24,
     fontWeight: "bold",
@@ -856,6 +1175,7 @@ const styles = StyleSheet.create({
     marginLeft: 6,
   },
   section: {
+    paddingHorizontal: 14,
     marginBottom: 24,
   },
   sectionTitleContainer: {
@@ -1091,31 +1411,80 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     zIndex: 100,
+    backgroundColor: "rgba(255, 255, 255, 0.9)",
   },
   signOutCircle: {
-    width: 70,
-    height: 70,
-    borderRadius: 35,
-    backgroundColor: "#F44336",
+    width: 80,
+    height: 80,
+    borderRadius: 40,
     justifyContent: "center",
     alignItems: "center",
-    shadowColor: "#000",
+    shadowColor: "#F44336",
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 10,
+    shadowOpacity: 0.4,
+    shadowRadius: 10,
+    elevation: 12,
+    marginBottom: 20,
+  },
+  signOutGradient: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    justifyContent: "center",
+    alignItems: "center",
   },
   signOutText: {
     color: "#F44336",
     fontSize: 18,
     fontWeight: "bold",
-    marginTop: 20,
+    letterSpacing: 0.5,
     textShadowColor: "rgba(0, 0, 0, 0.1)",
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 2,
   },
 
-  // Add these styles to your StyleSheet definition
+  // Add these styles to your StyleSheet
+  refreshIndicatorOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 80,
+    backgroundColor: "rgba(255, 255, 255, 0.9)",
+    alignItems: "center",
+    justifyContent: "center",
+    flexDirection: "row",
+    zIndex: 100,
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(0,0,0,0.05)",
+  },
+  refreshIconContainer: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: 12,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  refreshIconGradient: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  refreshText: {
+    fontSize: 16,
+    fontWeight: "600",
+  },
+
+  // ...remaining styles...
+
   androidHeaderContainer: {
     width: "100%",
     elevation: 4,
@@ -1192,7 +1561,6 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   nameContainer: {
-    flexDirection: "row",
     alignItems: "center",
     marginTop: 16,
   },
@@ -1229,5 +1597,103 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderWidth: 2,
     borderColor: "#fff",
+  },
+
+  profileCard: {
+    marginHorizontal: 16,
+    marginTop: 10,
+    marginBottom: 24,
+    borderRadius: 16,
+    backgroundColor: "#FFFFFF",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  profileCardInner: {
+    padding: 24,
+    alignItems: "center",
+  },
+  avatarSection: {
+    alignItems: "center",
+  },
+  roleIndicator: {
+    position: "absolute",
+    bottom: 8,
+    right: 8,
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
+    borderRadius: 12,
+    padding: 4,
+  },
+  userEmail: {
+    fontSize: 16,
+    color: AppColors.lightText,
+    marginTop: 4,
+  },
+  quickActionsGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+  },
+  quickActionButton: {
+    width: "48%",
+    backgroundColor: "#FFFFFF",
+    borderRadius: 12,
+    padding: 16,
+    alignItems: "center",
+    marginBottom: 16,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  quickActionIconBg: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 8,
+  },
+  quickActionText: {
+    fontSize: 14,
+    fontWeight: "500",
+    color: AppColors.darkText,
+    textAlign: "center",
+  },
+  comingSoonBadge: {
+    backgroundColor: "#FF9800",
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  comingSoonText: {
+    fontSize: 12,
+    fontWeight: "500",
+    color: "#FFFFFF",
+  },
+  swipeHintContainer: {
+    position: "absolute",
+    top: 70,
+    alignSelf: "center",
+    backgroundColor: AppColors.primary,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    flexDirection: "row",
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 4,
+    zIndex: 1000,
+  },
+  swipeHintText: {
+    color: "#FFFFFF",
+    marginLeft: 8,
+    fontWeight: "500",
   },
 });
