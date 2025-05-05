@@ -3,11 +3,7 @@ import * as SecureStore from "expo-secure-store";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
-// Import environment variables - Add fallback URL for development
-const API_URL = "https://gmbackend-kign.onrender.com";
-
-// Add debug logging for API URL
-console.log("API URL being used:", API_URL);
+const API_URL = process.env.EXPO_PUBLIC_API_URL || "";
 
 export interface UserData {
   id: string;
@@ -23,6 +19,8 @@ interface SignUpData {
   password: string;
   role?: "student" | "lecturer" | "admin";
   matricNo?: string;
+  department?: string;
+  level?: string;
 }
 
 interface SignInCredentials {
@@ -255,7 +253,7 @@ export const useAuthStore = create<AuthState>()(
           if (!response) {
             set({
               error: "Network error",
-              isLoading: false,
+              isSigningIn: false,
               isAuthenticated: false,
             });
             return undefined;
@@ -328,6 +326,8 @@ export const useAuthStore = create<AuthState>()(
             password: userData.password,
             role: userData.role,
             matricNumber: userData.matricNo,
+            department: userData.department,
+            level: userData.level,
           };
 
           console.log("Attempting signup with data:", requestData);

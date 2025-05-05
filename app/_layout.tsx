@@ -10,7 +10,6 @@ import { useEffect, useState } from "react";
 import { Animated } from "react-native";
 import "react-native-reanimated";
 
-import LoadingScreen from "@/components/LoadingScreen";
 import useAuth from "@/hooks/useAuthStore";
 import { useColorScheme } from "@/hooks/useColorScheme";
 import { NetworkProvider } from "../contexts/NetworkContext";
@@ -107,11 +106,6 @@ export default function RootLayout() {
 
     hideSplash();
   }, [fontsLoaded, isLoading, initialized, isReadyToDisplay]);
-
-  // Show loading screen while preparing app
-  if (!fontsLoaded || isLoading || !initialized || !isReadyToDisplay) {
-    return <LoadingScreen />;
-  }
 
   // Main app layout with fade-in animation
   return (

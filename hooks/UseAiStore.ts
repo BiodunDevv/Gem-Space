@@ -3,11 +3,8 @@ import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useAuthStore } from "./useAuthStore";
 
-// Import environment variables - Use the same API URL as auth store
-const API_URL = "https://gmbackend-kign.onrender.com";
+const API_URL = process.env.EXPO_PUBLIC_API_URL || "";
 
-// Log the API URL being used
-console.log("AI API URL being used:", API_URL);
 
 // Export your interfaces so they can be imported elsewhere
 export interface SummarizeTextParams {

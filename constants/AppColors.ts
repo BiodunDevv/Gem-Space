@@ -10,7 +10,24 @@ export const AppColors = {
   lightText: "#757575",
   enrollment: "#28A745", // Added enrollment color
 
-  Text: "#333333",
+  // Text colors
+  text: "#333333",
+  textDark: "#212121",
+  textLight: "#757575",
+
+  // Form and UI colors
+  inputBackground: "#F5F5F5",
+  border: "#DDDDDD",
+  error: "#D32F2F",
+
+  // Status colors
+  success: "#4CAF50",
+  info: "#2196F3",
+  warning: "#FF9800",
+
+  // Background variations
+  backgroundLight: "#FFFFFF",
+  backgroundMedium: "#F0F0F0",
 
   // Role-based color schemes with integrated category colors
   roles: {

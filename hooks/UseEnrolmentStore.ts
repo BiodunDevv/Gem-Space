@@ -1,8 +1,7 @@
 import { create } from "zustand";
 import { useAuthStore } from "./useAuthStore";
 
-// Import API URL from auth store for consistency
-const API_URL = "https://gmbackend-kign.onrender.com";
+const API_URL = process.env.EXPO_PUBLIC_API_URL || "";
 
 // Define FAQ interface for type safety
 export interface FAQ {
@@ -30,16 +29,22 @@ export interface UpdateFAQInput {
 // Store state interface
 interface EnrollmentState {
   faqs: FAQ[];
+  studentFaqs: FAQ[];
+  lecturerFaqs: FAQ[];
   faqCategories: string[];
   isLoading: boolean;
   error: string | null;
   lastFetched: number | null;
 
-  // CRUD operations
+  // CRUD operations for admin
   getFaqs: (category?: string) => Promise<FAQ[]>;
   createFaq: (faqData: CreateFAQInput) => Promise<FAQ | null>;
   updateFaq: (id: string, updateData: UpdateFAQInput) => Promise<FAQ | null>;
   deleteFaq: (id: string) => Promise<boolean>;
+
+  // Student and Lecturer FAQ retrieval
+  getFaqStudent: () => Promise<FAQ[]>;
+  getFaqLecturer: () => Promise<FAQ[]>;
 
   // Helper methods
   getFaqCategories: () => Promise<string[]>;
@@ -90,12 +95,14 @@ const callApi = async (endpoint: string, method: string, body?: any) => {
 
 export const useEnrollmentStore = create<EnrollmentState>((set, get) => ({
   faqs: [],
+  studentFaqs: [],
+  lecturerFaqs: [],
   faqCategories: [],
   isLoading: false,
   error: null,
   lastFetched: null,
 
-  // Get FAQs with optional category filter
+  // Get FAQs with optional category filter (admin endpoint)
   getFaqs: async (category?: string) => {
     try {
       set({ isLoading: true, error: null });
@@ -137,6 +144,98 @@ export const useEnrollmentStore = create<EnrollmentState>((set, get) => ({
         error instanceof Error ? error.message : "Failed to fetch FAQs";
       set({ error: errorMessage, isLoading: false });
       console.error("Error fetching FAQs:", error);
+      return [];
+    }
+  },
+
+  // Get FAQs for Student users
+  getFaqStudent: async () => {
+    try {
+      set({ isLoading: true, error: null });
+
+      const response = await callApi("/api/users/faqs", "GET");
+      console.log("Student FAQs Status Code:", response.status);
+
+      if (!response) {
+        throw new Error("Network error: Could not reach server");
+      }
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(
+          errorData.message ||
+            `Error ${response.status}: ${response.statusText}`
+        );
+      }
+
+      const responseData = await response.json();
+
+      // Extract the FAQs from the response structure
+      const studentFaqs = responseData.data || [];
+
+      // Update state with student FAQs
+      set({
+        studentFaqs,
+        isLoading: false,
+        lastFetched: Date.now(),
+      });
+
+      console.log(
+        `✅ Retrieved ${studentFaqs.length} student FAQs successfully`
+      );
+      return studentFaqs;
+    } catch (error) {
+      const errorMessage =
+        error instanceof Error ? error.message : "Failed to fetch student FAQs";
+      set({ error: errorMessage, isLoading: false });
+      console.error("❌ Error fetching student FAQs:", error);
+      return [];
+    }
+  },
+
+  // Get FAQs for Lecturer users
+  getFaqLecturer: async () => {
+    try {
+      set({ isLoading: true, error: null });
+
+      const response = await callApi("/api/lecturer/faqs", "GET");
+      console.log("Lecturer FAQs Status Code:", response.status);
+
+      if (!response) {
+        throw new Error("Network error: Could not reach server");
+      }
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(
+          errorData.message ||
+            `Error ${response.status}: ${response.statusText}`
+        );
+      }
+
+      const responseData = await response.json();
+
+      // Extract the FAQs from the response structure
+      const lecturerFaqs = responseData.data || [];
+
+      // Update state with lecturer FAQs
+      set({
+        lecturerFaqs,
+        isLoading: false,
+        lastFetched: Date.now(),
+      });
+
+      console.log(
+        `✅ Retrieved ${lecturerFaqs.length} lecturer FAQs successfully`
+      );
+      return lecturerFaqs;
+    } catch (error) {
+      const errorMessage =
+        error instanceof Error
+          ? error.message
+          : "Failed to fetch lecturer FAQs";
+      set({ error: errorMessage, isLoading: false });
+      console.error("❌ Error fetching lecturer FAQs:", error);
       return [];
     }
   },

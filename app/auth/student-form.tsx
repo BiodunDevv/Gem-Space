@@ -1,22 +1,22 @@
-import React, { useState, useRef, useEffect } from "react";
+import { MaterialIcons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
+import { LinearGradient } from "expo-linear-gradient";
+import { useRouter } from "expo-router";
+import React, { useEffect, useRef, useState } from "react";
 import {
-  View,
-  StyleSheet,
-  TextInput,
-  TouchableOpacity,
+  Animated,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  Animated,
+  StyleSheet,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
-import { MaterialIcons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import * as Haptics from "expo-haptics";
 
-import { AppColors } from "@/constants/AppColors";
 import { ThemedText } from "@/components/ThemedText";
+import { AppColors } from "@/constants/AppColors";
 import useAuth from "@/hooks/useAuthStore";
 
 export default function StudentFormScreen() {
@@ -30,6 +30,27 @@ export default function StudentFormScreen() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [matricNo, setMatricNo] = useState("");
+  // New fields for department and level
+  const [department, setDepartment] = useState("");
+  const [level, setLevel] = useState("");
+  const [showDepartmentDropdown, setShowDepartmentDropdown] = useState(false);
+  const [showLevelDropdown, setShowLevelDropdown] = useState(false);
+
+  // Department and level options
+  const departments = [
+    "Computer Science",
+    "Electrical Engineering",
+    "Mechanical Engineering",
+    "Civil Engineering",
+    "Biochemistry",
+    "Economics",
+    "Accounting",
+    "Medicine",
+    "Law",
+    "Psychology",
+  ];
+
+  const levels = ["100", "200", "300", "400", "500"];
 
   // UI states
   const [showPassword, setShowPassword] = useState(false);
@@ -87,7 +108,14 @@ export default function StudentFormScreen() {
       duration: 300,
       useNativeDriver: false,
     }).start();
-  }, [currentStep, backgroundAnim, fadeAnim, logoScale, progressAnim, slideAnim]);
+  }, [
+    currentStep,
+    backgroundAnim,
+    fadeAnim,
+    logoScale,
+    progressAnim,
+    slideAnim,
+  ]);
 
   // Start loading animation when isSigningUp changes
   useEffect(() => {
@@ -228,6 +256,19 @@ export default function StudentFormScreen() {
       return;
     }
 
+    // Validate department and level
+    if (!department) {
+      setErrorMessage("Please select your department");
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      return;
+    }
+
+    if (!level) {
+      setErrorMessage("Please select your level");
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      return;
+    }
+
     setErrorMessage("");
 
     try {
@@ -238,6 +279,8 @@ export default function StudentFormScreen() {
         password,
         role: "student" as "student",
         matricNo,
+        department, // Add department
+        level, // Add level
       };
 
       // Use the auth store's signUp method
@@ -601,8 +644,8 @@ export default function StudentFormScreen() {
                   color={AppColors.primary}
                 />
                 <ThemedText style={styles.infoText}>
-                  Please provide your matriculation number to complete your
-                  student profile.
+                  Please provide your academic details to complete your student
+                  profile.
                 </ThemedText>
               </View>
 
@@ -641,6 +684,164 @@ export default function StudentFormScreen() {
                 <ThemedText style={styles.inputHelper}>
                   This should be your official university matriculation number
                 </ThemedText>
+              </View>
+
+              {/* Department Selection */}
+              <View style={styles.formGroup}>
+                <ThemedText style={styles.inputLabel}>Department</ThemedText>
+                <TouchableOpacity
+                  style={[
+                    styles.inputContainer,
+                    showDepartmentDropdown && styles.activeDropdown,
+                  ]}
+                  onPress={() => {
+                    setShowDepartmentDropdown(!showDepartmentDropdown);
+                    setShowLevelDropdown(false);
+                  }}
+                  disabled={isSigningUp}
+                >
+                  <MaterialIcons
+                    name="school"
+                    size={22}
+                    color={AppColors.primary}
+                  />
+                  <ThemedText
+                    style={[
+                      styles.dropdownPlaceholder,
+                      department ? styles.dropdownSelected : null,
+                    ]}
+                  >
+                    {department || "Select your department"}
+                  </ThemedText>
+                  <MaterialIcons
+                    name={
+                      showDepartmentDropdown
+                        ? "keyboard-arrow-up"
+                        : "keyboard-arrow-down"
+                    }
+                    size={22}
+                    color={AppColors.primary}
+                  />
+                </TouchableOpacity>
+
+                {showDepartmentDropdown && (
+                  <Animated.View
+                    style={styles.dropdownList}
+                  >
+                    <ScrollView
+                      style={styles.dropdownScroll}
+                      showsVerticalScrollIndicator={false}
+                      nestedScrollEnabled={true}
+                    >
+                      {departments.map((dept, index) => (
+                        <TouchableOpacity
+                          key={index}
+                          style={[
+                            styles.dropdownItem,
+                            department === dept && styles.selectedDropdownItem,
+                          ]}
+                          onPress={() => {
+                            setDepartment(dept);
+                            setShowDepartmentDropdown(false);
+                            Haptics.impactAsync(
+                              Haptics.ImpactFeedbackStyle.Light
+                            );
+                          }}
+                        >
+                          <ThemedText
+                            style={[
+                              styles.dropdownItemText,
+                              department === dept &&
+                                styles.selectedDropdownItemText,
+                            ]}
+                          >
+                            {dept}
+                          </ThemedText>
+                          {department === dept && (
+                            <MaterialIcons
+                              name="check"
+                              size={18}
+                              color={AppColors.primary}
+                            />
+                          )}
+                        </TouchableOpacity>
+                      ))}
+                    </ScrollView>
+                  </Animated.View>
+                )}
+              </View>
+
+              {/* Level Selection */}
+              <View style={styles.formGroup}>
+                <ThemedText style={styles.inputLabel}>Level</ThemedText>
+                <TouchableOpacity
+                  style={[
+                    styles.inputContainer,
+                    showLevelDropdown && styles.activeDropdown,
+                  ]}
+                  onPress={() => {
+                    setShowLevelDropdown(!showLevelDropdown);
+                    setShowDepartmentDropdown(false);
+                  }}
+                  disabled={isSigningUp}
+                >
+                  <MaterialIcons
+                    name="bar-chart"
+                    size={22}
+                    color={AppColors.primary}
+                  />
+                  <ThemedText
+                    style={[
+                      styles.dropdownPlaceholder,
+                      level ? styles.dropdownSelected : null,
+                    ]}
+                  >
+                    {level ? `${level} Level` : "Select your level"}
+                  </ThemedText>
+                  <MaterialIcons
+                    name={
+                      showLevelDropdown
+                        ? "keyboard-arrow-up"
+                        : "keyboard-arrow-down"
+                    }
+                    size={22}
+                    color={AppColors.primary}
+                  />
+                </TouchableOpacity>
+
+                {showLevelDropdown && (
+                  <Animated.View
+                    style={[styles.dropdownList, styles.levelDropdown]}
+                  >
+                    <View style={styles.levelsContainer}>
+                      {levels.map((lvl, index) => (
+                        <TouchableOpacity
+                          key={index}
+                          style={[
+                            styles.levelChip,
+                            level === lvl && styles.selectedLevelChip,
+                          ]}
+                          onPress={() => {
+                            setLevel(lvl);
+                            setShowLevelDropdown(false);
+                            Haptics.impactAsync(
+                              Haptics.ImpactFeedbackStyle.Light
+                            );
+                          }}
+                        >
+                          <ThemedText
+                            style={[
+                              styles.levelChipText,
+                              level === lvl && styles.selectedLevelChipText,
+                            ]}
+                          >
+                            {lvl}
+                          </ThemedText>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </Animated.View>
+                )}
               </View>
 
               <View style={styles.policyNotice}>
@@ -1305,5 +1506,86 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 2,
+  },
+  // Dropdown styles
+  activeDropdown: {
+    borderColor: AppColors.primary,
+    borderWidth: 1.5,
+    backgroundColor: "rgba(0, 121, 107, 0.05)",
+  },
+  dropdownPlaceholder: {
+    flex: 1,
+    marginLeft: 12,
+    fontSize: 16,
+    color: "rgba(60, 60, 60, 0.6)",
+  },
+  dropdownSelected: {
+    color: AppColors.darkText,
+  },
+  dropdownList: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 12,
+    marginTop: 8,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 3,
+    maxHeight: 200,
+    zIndex: 10,
+    borderWidth: 1,
+    borderColor: "rgba(0, 0, 0, 0.05)",
+  },
+  dropdownScroll: {
+    maxHeight: 200,
+  },
+  dropdownItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(0, 0, 0, 0.05)",
+  },
+  selectedDropdownItem: {
+    backgroundColor: "rgba(0, 121, 107, 0.08)",
+  },
+  dropdownItemText: {
+    fontSize: 15,
+    color: AppColors.darkText,
+  },
+  selectedDropdownItemText: {
+    color: AppColors.primary,
+    fontWeight: "600",
+  },
+  levelDropdown: {
+    maxHeight: "auto",
+  },
+  levelsContainer: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    padding: 12,
+    justifyContent: "center",
+  },
+  levelChip: {
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    borderRadius: 20,
+    backgroundColor: "#F5F7FA",
+    margin: 6,
+    borderWidth: 1,
+    borderColor: "#E5E9EF",
+  },
+  selectedLevelChip: {
+    backgroundColor: AppColors.primary,
+    borderColor: AppColors.primary,
+  },
+  levelChipText: {
+    fontSize: 15,
+    fontWeight: "500",
+    color: AppColors.darkText,
+  },
+  selectedLevelChipText: {
+    color: "#FFFFFF",
   },
 });

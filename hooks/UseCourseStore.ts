@@ -1,8 +1,7 @@
 import { create } from "zustand";
 import { useAuthStore } from "./useAuthStore";
 
-// API URL from the auth store
-const API_URL = "https://gmbackend-kign.onrender.com";
+const API_URL = process.env.EXPO_PUBLIC_API_URL || "";
 
 // Type definitions
 interface Course {

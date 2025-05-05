@@ -2,10 +2,9 @@
 import { ThemedText } from "@/components/ThemedText";
 import { AppColors } from "@/constants/AppColors";
 import useAuth from "@/hooks/useAuthStore";
-import useEnrollmentStore from "@/hooks/UseEnrolmentStore";
+import useEnrollmentStore, { FAQ } from "@/hooks/UseEnrolmentStore";
 import { MaterialIcons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
-import { Stack, useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -14,17 +13,18 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
-  Pressable,
   RefreshControl,
   ScrollView,
-  StatusBar,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+// Import our custom components
+import { FAQHeader } from "@/components/FAQ/FAQHeader";
+import { FAQItem } from "@/components/FAQ/FAQItem";
 
 // Function to get category-specific colors
 const getCategoryColor = (category: string): string => {
@@ -45,15 +45,17 @@ const getCategoryColor = (category: string): string => {
 };
 
 export default function HelpSupportScreen() {
-  const insets = useSafeAreaInsets();
-  const router = useRouter();
   const { userData } = useAuth();
   const {
     faqs,
+    studentFaqs,
+    lecturerFaqs,
     faqCategories,
     isLoading,
     error,
     getFaqs,
+    getFaqStudent,
+    getFaqLecturer,
     createFaq,
     updateFaq,
     deleteFaq,
@@ -102,10 +104,12 @@ export default function HelpSupportScreen() {
 
   const colors = getRoleColors();
   const isAdmin = userData?.role === "admin";
+  const isLecturer = userData?.role === "lecturer";
+  const isStudent = userData?.role === "student";
 
-  // Fetch FAQs on component mount
+  // Fetch FAQs based on user role
   useEffect(() => {
-    loadFaqs();
+    loadRoleFaqs();
 
     // Start animations
     Animated.parallel([
@@ -122,23 +126,31 @@ export default function HelpSupportScreen() {
     ]).start();
   }, []);
 
-  const loadFaqs = async () => {
+  // Load FAQs based on user role
+  const loadRoleFaqs = async () => {
     setRefreshing(true);
-    await getFaqs();
+
+    if (isAdmin) {
+      await getFaqs();
+    } else if (isLecturer) {
+      await getFaqLecturer();
+    } else {
+      await getFaqStudent();
+    }
+
     await getFaqCategories();
     setRefreshing(false);
   };
 
-  // Filter FAQs based on category and search query
-  interface FaqItem {
-    _id: string;
-    question: string;
-    answer: string;
-    category: string;
-    isActive?: boolean;
-  }
+  // Get FAQs based on user role
+  const getFaqsForCurrentRole = (): FAQ[] => {
+    if (isAdmin) return faqs;
+    if (isLecturer) return lecturerFaqs;
+    return studentFaqs;
+  };
 
-  const filteredFaqs: FaqItem[] = faqs.filter((faq: FaqItem) => {
+  // Filter FAQs based on category and search query
+  const filteredFaqs = getFaqsForCurrentRole().filter((faq: FAQ) => {
     const matchesCategory: boolean =
       selectedCategory === "all" || faq.category === selectedCategory;
     const matchesSearch: boolean =
@@ -158,7 +170,6 @@ export default function HelpSupportScreen() {
     setExpandedFaqId(expandedFaqId === id ? null : id);
   };
 
-  // Admin handlers
   // Enhanced handleCreateFaq with loading state
   const handleCreateFaq = async () => {
     if (!newFaq.question || !newFaq.answer) {
@@ -167,19 +178,13 @@ export default function HelpSupportScreen() {
     }
 
     try {
-      setIsCreating(true); // Show loading on create button
+      setIsCreating(true);
       const result = await createFaq(newFaq);
 
       if (result) {
         setFaqModalVisible(false);
         setNewFaq({ question: "", answer: "", category: "general" });
-
-        // Success feedback with haptics
-
-        // Show success notification
         Alert.alert("Success", "FAQ created successfully");
-
-        // Refresh the FAQ list
         await getFaqs();
       } else {
         Alert.alert("Error", "Failed to create FAQ. Please try again.");
@@ -189,10 +194,8 @@ export default function HelpSupportScreen() {
         error instanceof Error ? error.message : "Unknown error occurred";
       Alert.alert("Error", errorMessage);
       console.error("Create FAQ error:", error);
-
-      // Error haptic feedback
     } finally {
-      setIsCreating(false); // Hide loading state
+      setIsCreating(false);
     }
   };
 
@@ -204,7 +207,7 @@ export default function HelpSupportScreen() {
     }
 
     try {
-      setIsUpdating(true); // Show loading on update button
+      setIsUpdating(true);
 
       // Only include answer and isActive in update data
       const updateData = {
@@ -212,38 +215,26 @@ export default function HelpSupportScreen() {
         isActive: editingFaq.isActive === false ? false : true,
       };
 
-      console.log(`Updating FAQ ${editingFaq._id} with data:`, updateData);
-
       const result = await updateFaq(editingFaq._id, updateData);
 
       if (result) {
         setFaqModalVisible(false);
         setEditingFaq(null);
-
-        // Success feedback
-
-        // Show success notification
         Alert.alert("FAQ Updated", "The FAQ has been successfully updated.");
-
-        // Refresh the FAQ list
         await getFaqs();
       } else {
         Alert.alert(
           "Update Failed",
           "Could not update the FAQ. Please try again."
         );
-
-        // Error haptic feedback
       }
     } catch (error) {
       const errorMessage =
         error instanceof Error ? error.message : "Unknown error occurred";
       Alert.alert("Error", errorMessage);
       console.error("Update FAQ error:", error);
-
-      // Error haptic feedback
     } finally {
-      setIsUpdating(false); // Hide loading state
+      setIsUpdating(false);
     }
   };
 
@@ -263,15 +254,12 @@ export default function HelpSupportScreen() {
           style: "destructive",
           onPress: async () => {
             try {
-              setIsDeleting(id); // Set the FAQ ID being deleted
+              setIsDeleting(id);
 
               const result = await deleteFaq(id);
 
               if (result) {
-                // Show success toast or alert
                 Alert.alert("Success", "FAQ deleted successfully");
-
-                // Refresh the FAQ list
                 await getFaqs();
               } else {
                 Alert.alert("Error", "Failed to delete FAQ");
@@ -284,7 +272,7 @@ export default function HelpSupportScreen() {
               Alert.alert("Error", errorMessage);
               console.error("Delete FAQ error:", error);
             } finally {
-              setIsDeleting(null); // Clear the deleting state
+              setIsDeleting(null);
             }
           },
         },
@@ -293,19 +281,6 @@ export default function HelpSupportScreen() {
   };
 
   // Improved openEditFaqModal function to preserve all FAQ properties but only allow editing of answer and isActive
-  type FAQ = {
-    _id: string;
-    question: string;
-    answer: string;
-    category: string;
-    isActive?: boolean;
-    createdAt?: string;
-    updatedAt?: string;
-    createdBy?: string;
-    order?: number;
-    __v?: number;
-  };
-
   const openEditFaqModal = (faq: FAQ) => {
     console.log("Opening edit modal for FAQ:", faq._id);
 
@@ -318,9 +293,6 @@ export default function HelpSupportScreen() {
       isActive: faq.isActive === false ? false : true,
       createdAt: faq.createdAt,
       updatedAt: faq.updatedAt,
-      createdBy: faq.createdBy,
-      order: faq.order,
-      __v: faq.__v,
     });
 
     setFaqModalVisible(true);
@@ -332,100 +304,22 @@ export default function HelpSupportScreen() {
     setFaqModalVisible(true);
   };
 
-  // Render the header with appropriate styling for Android/iOS
-  const renderHeader = () => {
-    if (Platform.OS === "ios") {
-      return (
-        <Stack.Screen
-          options={{
-            title: "Help & Support",
-            headerShown: true,
-            headerTitleStyle: {
-              color: AppColors.white,
-              fontWeight: "bold",
-              fontSize: 18,
-            },
-            headerShadowVisible: false,
-            headerStyle: {
-              backgroundColor: colors.primary,
-            },
-            headerLeft: () => (
-              <TouchableOpacity
-                onPress={() => {
-                  if (router.canGoBack()) {
-                    router.back();
-                  } else {
-                    router.replace("/(tabs)");
-                  }
-                }}
-                style={{ padding: 8, marginLeft: 4 }}
-              >
-                <MaterialIcons name="arrow-back" size={24} color="#FFFFFF" />
-              </TouchableOpacity>
-            ),
-            headerRight: () => (
-              <TouchableOpacity
-                onPress={loadFaqs}
-                style={{ padding: 8, marginRight: 4 }}
-              >
-                <MaterialIcons name="refresh" size={24} color="#FFFFFF" />
-              </TouchableOpacity>
-            ),
-          }}
-        />
-      );
-    }
-
-    return (
-      <View
-        style={[
-          styles.androidHeaderContainer,
-          { backgroundColor: colors.primary, paddingTop: insets.top },
-        ]}
-      >
-        <StatusBar backgroundColor={colors.primary} barStyle="light-content" />
-        <View style={styles.androidHeaderContent}>
-          <Pressable
-            onPress={() => {
-              if (router.canGoBack()) {
-                router.back();
-              } else {
-                router.replace("/(tabs)");
-              }
-            }}
-            style={styles.androidBackButton}
-            android_ripple={{
-              color: "rgba(255,255,255,0.2)",
-              borderless: true,
-              radius: 28,
-            }}
-          >
-            <MaterialIcons name="arrow-back" size={24} color="#FFFFFF" />
-          </Pressable>
-
-          <View style={styles.androidTitleContainer}>
-            <Text style={styles.androidHeaderTitle}>Help & Support</Text>
-          </View>
-
-          <TouchableOpacity
-            onPress={loadFaqs}
-            style={styles.androidActionButton}
-          >
-            <MaterialIcons name="refresh" size={24} color="#FFFFFF" />
-          </TouchableOpacity>
-        </View>
-
-        <LinearGradient
-          colors={["rgba(0,0,0,0.1)", "transparent"]}
-          style={styles.androidHeaderShadow}
-        />
-      </View>
-    );
+  // Get role-specific title
+  const getScreenTitle = () => {
+    if (isLecturer) return "Lecturer FAQs";
+    if (isStudent) return "Student FAQs";
+    return "Help & Support";
   };
 
   return (
     <>
-      {renderHeader()}
+      {/* Use our custom header component */}
+      <FAQHeader
+        title={getScreenTitle()}
+        onRefresh={loadRoleFaqs}
+        primaryColor={colors.primary}
+        role={userData?.role || "student"}
+      />
 
       <View style={styles.container}>
         {/* Search and category filter */}
@@ -492,7 +386,10 @@ export default function HelpSupportScreen() {
                 style={[
                   styles.categoryChip,
                   selectedCategory === category && {
-                    backgroundColor: getCategoryColor(category),
+                    backgroundColor:
+                      category === "general"
+                        ? colors.primary
+                        : AppColors.accent,
                   },
                 ]}
                 onPress={() => setSelectedCategory(category)}
@@ -526,7 +423,7 @@ export default function HelpSupportScreen() {
             </ThemedText>
             <TouchableOpacity
               style={[styles.retryButton, { backgroundColor: colors.primary }]}
-              onPress={loadFaqs}
+              onPress={loadRoleFaqs}
             >
               <ThemedText style={styles.retryButtonText}>Retry</ThemedText>
             </TouchableOpacity>
@@ -539,7 +436,7 @@ export default function HelpSupportScreen() {
             refreshControl={
               <RefreshControl
                 refreshing={refreshing}
-                onRefresh={loadFaqs}
+                onRefresh={loadRoleFaqs}
                 colors={[colors.primary]}
                 tintColor={colors.primary}
               />
@@ -560,14 +457,24 @@ export default function HelpSupportScreen() {
                 <View style={styles.sectionTitleContainer}>
                   <View style={styles.iconBubble}>
                     <MaterialIcons
-                      name="help-outline"
+                      name={
+                        isStudent
+                          ? "school"
+                          : isLecturer
+                          ? "menu-book"
+                          : "help-outline"
+                      }
                       size={20}
                       color="#FFFFFF"
                     />
                   </View>
                   <View>
                     <ThemedText style={styles.sectionTitleSmall}>
-                      ASSISTANCE CENTER
+                      {isStudent
+                        ? "STUDENT RESOURCES"
+                        : isLecturer
+                        ? "LECTURER RESOURCES"
+                        : "ASSISTANCE CENTER"}
                     </ThemedText>
                     <ThemedText style={styles.sectionTitle}>
                       Frequently Asked Questions
@@ -662,189 +569,32 @@ export default function HelpSupportScreen() {
                 )}
               </View>
             ) : (
-              filteredFaqs.map((faq, index) => {
-                const isExpanded = expandedFaqId === faq._id;
-
-                return (
-                  <Animated.View
-                    key={`faq-${faq._id}`}
-                    style={[
-                      styles.faqItem,
-                      faq.isActive === false && styles.inactiveFaqItem,
-                      isExpanded && styles.faqItemExpanded,
-                      {
-                        shadowColor: getCategoryColor(faq.category),
-                        shadowOpacity: isExpanded ? 0.2 : 0.1,
-                        shadowRadius: isExpanded ? 8 : 4,
-                        shadowOffset: { width: 0, height: isExpanded ? 4 : 2 },
-                      },
-                    ]}
-                  >
-                    <TouchableOpacity
-                      style={[
-                        styles.faqQuestion,
-                        isExpanded && styles.faqQuestionExpanded,
-                      ]}
-                      onPress={() => toggleFaqExpansion(faq._id)}
-                      activeOpacity={0.7}
-                    >
-                      <View style={styles.faqQuestionLeftContent}>
-                        <View
-                          style={[
-                            styles.categoryIndicator,
-                            { backgroundColor: getCategoryColor(faq.category) },
-                          ]}
-                        />
-                        <View style={styles.faqQuestionContent}>
-                          <View style={styles.badgeContainer}>
-                            <View
-                              style={[
-                                styles.categoryBadge,
-                                {
-                                  backgroundColor: getCategoryColor(
-                                    faq.category
-                                  ),
-                                },
-                              ]}
-                            >
-                              <ThemedText style={styles.categoryText}>
-                                {faq.category}
-                              </ThemedText>
-                            </View>
-
-                            {/* Show inactive badge for admins */}
-                            {isAdmin && faq.isActive === false && (
-                              <View style={styles.inactiveBadge}>
-                                <MaterialIcons
-                                  name="visibility-off"
-                                  size={12}
-                                  color="#FFFFFF"
-                                />
-                                <ThemedText style={styles.inactiveBadgeText}>
-                                  Hidden
-                                </ThemedText>
-                              </View>
-                            )}
-                          </View>
-
-                          <ThemedText
-                            style={[
-                              styles.questionText,
-                              faq.isActive === false && styles.inactiveText,
-                            ]}
-                          >
-                            {faq.question}
-                          </ThemedText>
-                        </View>
-                      </View>
-
-                      <Animated.View
-                        style={[
-                          styles.expandIconContainer,
-                          {
-                            backgroundColor: isExpanded
-                              ? getCategoryColor(faq.category) + "30"
-                              : "#F5F5F5",
-                            transform: [
-                              { rotate: isExpanded ? "180deg" : "0deg" },
-                            ],
-                          },
-                        ]}
-                      >
-                        <MaterialIcons
-                          name="keyboard-arrow-down"
-                          size={22}
-                          color={
-                            isExpanded
-                              ? getCategoryColor(faq.category)
-                              : AppColors.lightText
-                          }
-                        />
-                      </Animated.View>
-                    </TouchableOpacity>
-
-                    {isExpanded && (
-                      <Animated.View
-                        style={[
-                          styles.faqAnswer,
-                          {
-                            backgroundColor:
-                              getCategoryColor(faq.category) + "08",
-                            borderLeftColor: getCategoryColor(faq.category),
-                          },
-                        ]}
-                      >
-                        <ThemedText style={styles.answerText}>
-                          {faq.answer}
-                        </ThemedText>
-
-                        {/* Admin actions */}
-                        {isAdmin && (
-                          <View style={styles.adminActionRow}>
-                            <TouchableOpacity
-                              style={[
-                                styles.adminActionButton,
-                                styles.editButton,
-                                { backgroundColor: AppColors.secondary },
-                              ]}
-                              onPress={() => openEditFaqModal(faq)}
-                            >
-                              {isUpdating && editingFaq?._id === faq._id ? (
-                                <ActivityIndicator
-                                  size="small"
-                                  color="#FFFFFF"
-                                />
-                              ) : (
-                                <>
-                                  <MaterialIcons
-                                    name="edit"
-                                    size={16}
-                                    color="#FFFFFF"
-                                  />
-                                  <ThemedText style={styles.actionButtonText}>
-                                    Edit
-                                  </ThemedText>
-                                </>
-                              )}
-                            </TouchableOpacity>
-
-                            <TouchableOpacity
-                              style={[
-                                styles.adminActionButton,
-                                styles.deleteButton,
-                                isDeleting === faq._id && styles.loadingButton,
-                              ]}
-                              disabled={isDeleting === faq._id}
-                              onPress={() => handleDeleteFaq(faq._id)}
-                            >
-                              {isDeleting === faq._id ? (
-                                <ActivityIndicator
-                                  size="small"
-                                  color="#FFFFFF"
-                                />
-                              ) : (
-                                <>
-                                  <MaterialIcons
-                                    name="delete"
-                                    size={16}
-                                    color="#FFFFFF"
-                                  />
-                                  <ThemedText style={styles.actionButtonText}>
-                                    Delete
-                                  </ThemedText>
-                                </>
-                              )}
-                            </TouchableOpacity>
-                          </View>
-                        )}
-                      </Animated.View>
-                    )}
-                  </Animated.View>
-                );
-              })
+              filteredFaqs.map((faq, index) => (
+                <FAQItem
+                  key={`faq-${faq._id}`}
+                  id={faq._id}
+                  question={faq.question}
+                  answer={faq.answer}
+                  category={faq.category}
+                  isActive={faq.isActive}
+                  isExpanded={expandedFaqId === faq._id}
+                  onToggleExpand={toggleFaqExpansion}
+                  isAdmin={isAdmin}
+                  isDeleting={isDeleting}
+                  onEditPress={isAdmin ? openEditFaqModal : undefined}
+                  onDeletePress={isAdmin ? handleDeleteFaq : undefined}
+                  accentColor={
+                    isLecturer
+                      ? colors.primary
+                      : isStudent
+                      ? colors.primary
+                      : undefined
+                  }
+                />
+              ))
             )}
 
-            {/* Additional support section */}
+            {/* Additional support section - show for all users */}
             <View style={styles.supportSection}>
               <View style={styles.sectionTitleContainer}>
                 <MaterialIcons
@@ -1016,9 +766,7 @@ export default function HelpSupportScreen() {
                           style={[
                             styles.modalCategoryBadge,
                             {
-                              backgroundColor: getCategoryColor(
-                                editingFaq.category
-                              ),
+                              backgroundColor: colors.primary,
                             },
                           ]}
                         >
@@ -1159,7 +907,7 @@ export default function HelpSupportScreen() {
                               {
                                 backgroundColor:
                                   newFaq.category === category
-                                    ? getCategoryColor(category)
+                                    ? AppColors.primary
                                     : "#F5F5F5",
                               },
                             ]}
@@ -1371,103 +1119,6 @@ const styles = StyleSheet.create({
     marginTop: 2,
     letterSpacing: 0.3,
   },
-  addButton: {
-    backgroundColor: "rgba(255,255,255,0.25)",
-    borderRadius: 24,
-    overflow: "hidden",
-  },
-  addButtonInner: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-  },
-  addButtonText: {
-    color: "#FFFFFF",
-    fontWeight: "600",
-    fontSize: 14,
-    marginLeft: 8,
-  },
-  faqItem: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 12,
-    marginBottom: 16,
-    overflow: "hidden",
-    elevation: 2,
-  },
-  faqItemExpanded: {
-    marginBottom: 24,
-    elevation: 4,
-    backgroundColor: "#FEFEFE",
-  },
-  faqQuestion: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: 16,
-  },
-  faqQuestionExpanded: {
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(0,0,0,0.06)",
-  },
-  faqQuestionLeftContent: {
-    flexDirection: "row",
-    flex: 1,
-    marginRight: 8,
-  },
-  categoryIndicator: {
-    width: 4,
-    height: "100%",
-    borderRadius: 2,
-    marginRight: 12,
-    alignSelf: "stretch",
-  },
-  faqQuestionContent: {
-    flex: 1,
-  },
-  expandIconContainer: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "#F5F5F5",
-  },
-  badgeContainer: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    marginBottom: 8,
-  },
-  categoryBadge: {
-    alignSelf: "flex-start",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-    marginBottom: 4,
-  },
-  categoryText: {
-    color: "#FFFFFF",
-    fontSize: 12,
-    fontWeight: "600",
-    textTransform: "capitalize",
-  },
-  questionText: {
-    fontSize: 16,
-    fontWeight: "600",
-    color: AppColors.darkText,
-    lineHeight: 22,
-  },
-  faqAnswer: {
-    padding: 20,
-    borderLeftWidth: 4,
-    lineHeight: 24,
-  },
-  answerText: {
-    fontSize: 15,
-    lineHeight: 24,
-    color: AppColors.darkText,
-  },
   loadingContainer: {
     flex: 1,
     justifyContent: "center",
@@ -1522,32 +1173,6 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontWeight: "600",
     fontSize: 16,
-  },
-  adminActionRow: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    marginTop: 20,
-  },
-  adminActionButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
-    marginLeft: 10,
-    elevation: 2,
-  },
-  actionButtonText: {
-    color: "#FFFFFF",
-    fontWeight: "500",
-    fontSize: 13,
-    marginLeft: 6,
-  },
-  editButton: {
-    backgroundColor: AppColors.secondary,
-  },
-  deleteButton: {
-    backgroundColor: "#F44336",
   },
   supportSection: {
     marginTop: 24,
@@ -1716,53 +1341,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.2,
     shadowRadius: 1.5,
   },
-  // Android header styles
-  androidHeaderContainer: {
-    width: "100%",
-    elevation: 4,
-    zIndex: 10,
-  },
-  androidHeaderContent: {
-    height: 56,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 4,
-  },
-  androidHeaderTitle: {
-    color: "#FFFFFF",
-    fontSize: 20,
-    fontWeight: "bold",
-    textAlign: "center",
-  },
-  androidTitleContainer: {
-    flex: 1,
-    alignItems: "center",
-  },
-  androidBackButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    justifyContent: "center",
-    alignItems: "center",
-    marginLeft: 4,
-  },
-  androidActionButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 4,
-  },
-  androidHeaderShadow: {
-    height: 6,
-    width: "100%",
-    position: "absolute",
-    bottom: -6,
-  },
-
-  // New styles for the advanced edit modal
   readOnlyField: {
     backgroundColor: "#F5F5F5",
     borderRadius: 8,
@@ -1835,38 +1413,9 @@ const styles = StyleSheet.create({
     color: "#F57C00",
     marginLeft: 8,
   },
-  // Additional styles for inactive FAQ items
-  inactiveFaqItem: {
-    borderWidth: 1,
-    borderColor: "#F44336",
-    borderStyle: "dashed",
-    opacity: 0.8,
-  },
-  inactiveText: {
-    fontStyle: "italic",
-    color: AppColors.lightText,
-  },
-  inactiveBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#F44336",
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    marginLeft: 8,
-  },
-  inactiveBadgeText: {
-    color: "#FFFFFF",
-    fontSize: 12,
-    fontWeight: "500",
-    marginLeft: 4,
-  },
   disabledButton: {
     opacity: 0.7,
     elevation: 0,
-  },
-  loadingButton: {
-    backgroundColor: "#888888",
   },
   loadingButtonContent: {
     flexDirection: "row",
