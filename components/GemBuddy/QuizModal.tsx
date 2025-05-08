@@ -1,23 +1,23 @@
+import { AppColors } from "@/constants/AppColors";
+import { Ionicons, MaterialIcons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
+import { LinearGradient } from "expo-linear-gradient";
 import React, { useEffect, useRef, useState } from "react";
 import {
-  Modal,
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  TextInput,
-  ScrollView,
   ActivityIndicator,
-  Dimensions,
-  Platform,
   Animated,
-  TouchableWithoutFeedback,
+  Dimensions,
   Easing,
+  Modal,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  TouchableWithoutFeedback,
+  View,
 } from "react-native";
-import { Ionicons, MaterialIcons } from "@expo/vector-icons";
-import { AppColors } from "@/constants/AppColors";
-import { LinearGradient } from "expo-linear-gradient";
-import * as Haptics from "expo-haptics";
 
 interface QuizModalProps {
   visible: boolean;
@@ -201,9 +201,9 @@ export default function QuizModal({
           >
             <View style={styles.headerContent}>
               <Animated.View style={{ transform: [{ rotate: rotation }] }}>
-                <MaterialIcons name="quiz" size={24} color="#fff" />
+                <MaterialIcons name="psychology-alt" size={24} color="#fff" />
               </Animated.View>
-              <Text style={styles.modalTitle}>Create Smart Quiz</Text>
+              <Text style={styles.modalTitle}>Gem Quizzer</Text>
             </View>
             <TouchableOpacity
               onPress={handleClose}
@@ -229,7 +229,7 @@ export default function QuizModal({
                   <Text
                     style={[styles.sectionTitle, { color: roleColors.primary }]}
                   >
-                    Quiz Content
+                    Gem Quizzer Content
                   </Text>
                 </View>
                 <Text style={styles.description}>
@@ -288,33 +288,36 @@ export default function QuizModal({
                       color={roleColors.primary}
                     />
                   </TouchableOpacity>
-                  <Animated.View
-                    style={[
-                      styles.numDisplay,
-                      {
-                        borderColor: `${roleColors.primary}30`,
-                        transform: [{ scale: numQuestions > 5 ? 1.05 : 1 }],
-                      },
-                    ]}
-                  >
-                    <Text
+                  <View style={styles.numInputContainer}>
+                    <Animated.View
                       style={[
-                        styles.numQuestionsText,
-                        { color: roleColors.primary },
+                        styles.numDisplay,
+                        {
+                          borderColor: `${roleColors.primary}30`,
+                          transform: [{ scale: numQuestions > 25 ? 1.05 : 1 }],
+                        },
                       ]}
                     >
-                      {numQuestions}
-                    </Text>
-                  </Animated.View>
+                      <Text
+                        style={[
+                          styles.numQuestionsText,
+                          { color: roleColors.primary },
+                        ]}
+                      >
+                        {numQuestions}
+                      </Text>
+                    </Animated.View>
+                    <Text style={styles.maxQuestionsText}>Max: 30</Text>
+                  </View>
                   <TouchableOpacity
                     style={[
                       styles.numButton,
                       { backgroundColor: `${roleColors.primary}15` },
                     ]}
                     onPress={() => {
-                      if (numQuestions < 10) {
+                      if (numQuestions < 30) {
                         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                        setNumQuestions(Math.min(10, numQuestions + 1));
+                        setNumQuestions(Math.min(30, numQuestions + 1));
                       }
                     }}
                     activeOpacity={0.7}
@@ -322,6 +325,12 @@ export default function QuizModal({
                     <Ionicons name="add" size={24} color={roleColors.primary} />
                   </TouchableOpacity>
                 </View>
+
+                {numQuestions > 20 && (
+                  <Text style={styles.warningText}>
+                    Note: Generating many questions may take longer to process.
+                  </Text>
+                )}
               </View>
 
               <View style={styles.sectionContainer}>
@@ -557,6 +566,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
+  numInputContainer: {
+    alignItems: "center",
+    marginHorizontal: 20,
+  },
   numDisplay: {
     width: 80,
     height: 60,
@@ -564,11 +577,22 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderWidth: 1,
     borderRadius: 12,
-    marginHorizontal: 20,
+    marginBottom: 5,
   },
   numQuestionsText: {
     fontSize: 28,
     fontWeight: "bold",
+  },
+  maxQuestionsText: {
+    fontSize: 12,
+    color: AppColors.lightText,
+    marginTop: 2,
+  },
+  warningText: {
+    fontSize: 13,
+    color: "#FF9800",
+    textAlign: "center",
+    marginTop: 8,
   },
   difficultyContainer: {
     flexDirection: "row",

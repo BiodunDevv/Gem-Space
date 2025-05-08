@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unused-vars */
 import { AppColors } from "@/constants/AppColors";
 import {
   getFormDataFileObject,

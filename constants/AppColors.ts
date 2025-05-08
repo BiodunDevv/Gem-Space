@@ -92,9 +92,9 @@ export const AppColors = {
       statIconColor: "#3949AB",
       badgeBg: "#3949AB",
       featureGradients: [
-        ["#673AB7", "#4527A0"], // Purple - complements indigo
-        ["#E91E63", "#C2185B"], // Pink - complementary to blue/indigo
         ["#3949AB", "#283593"], // Blue - works with indigo
+        ["#673AB7", "#4527A0"], // Purple - complements indigo
+        // ["#E91E63", "#C2185B"], // Pink - complementary to blue/indigo
         ["#009688", "#00796B"], // Teal - complementary to indigo
       ] as const,
       // Category colors for lecturers

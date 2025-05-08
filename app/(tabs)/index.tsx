@@ -697,11 +697,11 @@ export default function DashboardScreen() {
                 >
                   <View style={styles.advancedButtonContent}>
                     <View style={styles.advancedButtonIconContainer}>
-                      <MaterialIcons name="quiz" size={30} color="#fff" />
+                      <MaterialIcons name="psychology-alt" size={30} color="#fff" />
                     </View>
                     <View style={styles.advancedButtonTextContainer}>
                       <Text style={styles.advancedButtonTitle}>
-                        Smart Quiz Center
+                        Gem Quiz Center
                       </Text>
                       <Text style={styles.advancedButtonSubtitle}>
                         AI-powered assessments to test your knowledge
@@ -842,15 +842,23 @@ export default function DashboardScreen() {
         )}
 
         {/* Feature Cards Section Title */}
-        {userData?.role !== "admin" && (
+        {userData?.role && (
           <View style={styles.sectionTitleContainer}>
             <ThemedText style={styles.sectionTitle}>
               {userData?.role === "lecturer"
-                ? "Teaching Tools"
+                ? "Teaching Resources"
+                : userData?.role === "admin"
+                ? "Admin Features"
                 : "Quick Access"}
             </ThemedText>
             <MaterialIcons
-              name={userData?.role === "lecturer" ? "school" : "grid-view"}
+              name={
+                userData?.role === "lecturer"
+                  ? "school"
+                  : userData?.role === "admin"
+                  ? "dashboard"
+                  : "star"
+              }
               size={20}
               color={colors.primary}
             />
@@ -906,6 +914,46 @@ export default function DashboardScreen() {
               {/* This is the Create Personal Task Card */}
               <TouchableOpacity
                 style={styles.advancedButton}
+                onPress={() => navigateToFeature("connect")}
+                activeOpacity={0.9}
+              >
+                <LinearGradient
+                  colors={[colors.secondary, colors.primary]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.advancedButtonGradient}
+                >
+                  <View style={styles.advancedButtonContent}>
+                    <View style={styles.advancedButtonIconContainer}>
+                      <MaterialIcons name="quiz" size={30} color="#fff" />
+                    </View>
+                    <View style={styles.advancedButtonTextContainer}>
+                      <Text style={styles.advancedButtonTitle}>
+                        Connect with Peers
+                      </Text>
+                      <Text style={styles.advancedButtonSubtitle}>
+                        Collaborate and share knowledge
+                      </Text>
+                    </View>
+                    <View style={styles.advancedButtonArrowContainer}>
+                      <MaterialIcons
+                        name="arrow-forward-ios"
+                        size={18}
+                        color="#fff"
+                      />
+                    </View>
+                  </View>
+                  <View style={styles.advancedButtonBadgeContainer}>
+                    <View style={styles.advancedButtonBadge}>
+                      <Text style={styles.advancedButtonBadgeText}>
+                        NETWORK
+                      </Text>
+                    </View>
+                  </View>
+                </LinearGradient>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.advancedButton}
                 onPress={() => alert("Feature coming soon!")}
                 activeOpacity={0.9}
               >
@@ -941,46 +989,6 @@ export default function DashboardScreen() {
                   <View style={styles.advancedButtonBadgeContainer}>
                     <View style={[styles.advancedButtonBadge, styles.aiBadge]}>
                       <Text style={styles.advancedButtonBadgeText}>TIME</Text>
-                    </View>
-                  </View>
-                </LinearGradient>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.advancedButton}
-                onPress={() => navigateToFeature("connect")}
-                activeOpacity={0.9}
-              >
-                <LinearGradient
-                  colors={[colors.secondary, colors.primary]}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={styles.advancedButtonGradient}
-                >
-                  <View style={styles.advancedButtonContent}>
-                    <View style={styles.advancedButtonIconContainer}>
-                      <MaterialIcons name="quiz" size={30} color="#fff" />
-                    </View>
-                    <View style={styles.advancedButtonTextContainer}>
-                      <Text style={styles.advancedButtonTitle}>
-                        Connect with Peers
-                      </Text>
-                      <Text style={styles.advancedButtonSubtitle}>
-                        Collaborate and share knowledge
-                      </Text>
-                    </View>
-                    <View style={styles.advancedButtonArrowContainer}>
-                      <MaterialIcons
-                        name="arrow-forward-ios"
-                        size={18}
-                        color="#fff"
-                      />
-                    </View>
-                  </View>
-                  <View style={styles.advancedButtonBadgeContainer}>
-                    <View style={styles.advancedButtonBadge}>
-                      <Text style={styles.advancedButtonBadgeText}>
-                        NETWORK
-                      </Text>
                     </View>
                   </View>
                 </LinearGradient>

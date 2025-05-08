@@ -1,29 +1,29 @@
-import React, { useState, useEffect, useRef } from "react";
+import { AppColors } from "@/constants/AppColors";
 import {
-  Modal,
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  ScrollView,
-  Dimensions,
-  Platform,
-  SafeAreaView,
-  Animated,
-  Easing,
-  StatusBar,
-} from "react-native";
-import {
-  Ionicons,
-  MaterialIcons,
   AntDesign,
   FontAwesome5,
+  Ionicons,
   MaterialCommunityIcons,
+  MaterialIcons,
 } from "@expo/vector-icons";
-import { AppColors } from "@/constants/AppColors";
-import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
+import { LinearGradient } from "expo-linear-gradient";
 import LottieView from "lottie-react-native";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  Animated,
+  Dimensions,
+  Easing,
+  Modal,
+  Platform,
+  SafeAreaView,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 
 interface QuizQuestion {
   question_text: string;
@@ -64,7 +64,7 @@ export default function QuizResultView({
   );
   const [timeSpent, setTimeSpent] = useState(0);
   const [quizSubmitted, setQuizSubmitted] = useState(false);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const timerRef = useRef<number | null>(null);
   const lottieRef = useRef<LottieView | null>(null);
   const isLastQuestion = currentQuestionIndex === quiz.length - 1;
 
@@ -1024,7 +1024,7 @@ export default function QuizResultView({
           >
             <Ionicons name="refresh" size={20} color="#fff" />
             <Text style={[styles.resultsButtonText, { color: "#fff" }]}>
-              Retake Quiz
+              Retake
             </Text>
           </TouchableOpacity>
         </View>
@@ -1275,7 +1275,7 @@ export default function QuizResultView({
             >
               <Ionicons name="refresh" size={20} color="#fff" />
               <Text style={[styles.analysisButtonText, { color: "#fff" }]}>
-                Retake Quiz
+                Retake
               </Text>
             </TouchableOpacity>
           </View>

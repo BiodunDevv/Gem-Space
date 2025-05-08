@@ -8,6 +8,7 @@ import { Stack, useRouter, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect, useState } from "react";
 import { Animated } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "react-native-reanimated";
 
 import useAuth from "@/hooks/useAuthStore";
@@ -19,8 +20,7 @@ SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
-  const { isAuthenticated, isLoading, initialized, initAuthState } =
-    useAuth();
+  const { isAuthenticated, isLoading, initialized, initAuthState } = useAuth();
   const router = useRouter();
   const segments = useSegments();
   const [fontsLoaded] = useFonts({
@@ -109,22 +109,24 @@ export default function RootLayout() {
 
   // Main app layout with fade-in animation
   return (
-    <Animated.View style={{ flex: 1, opacity: fadeAnim }}>
-      <NetworkProvider>
-        <ThemeProvider
-          value={colorScheme === "dark" ? DarkTheme : DefaultTheme}
-        >
-          <Stack screenOptions={{ headerShown: false, animation: "fade" }}>
-            {/* Conditionally show screens based on authentication status */}
-            {isAuthenticated ? (
-              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            ) : (
-              <Stack.Screen name="auth" options={{ headerShown: false }} />
-            )}
-            <Stack.Screen name="+not-found" />
-          </Stack>
-        </ThemeProvider>
-      </NetworkProvider>
-    </Animated.View>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <Animated.View style={{ flex: 1, opacity: fadeAnim }}>
+        <NetworkProvider>
+          <ThemeProvider
+            value={colorScheme === "dark" ? DarkTheme : DefaultTheme}
+          >
+            <Stack screenOptions={{ headerShown: false, animation: "fade" }}>
+              {/* Conditionally show screens based on authentication status */}
+              {isAuthenticated ? (
+                <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              ) : (
+                <Stack.Screen name="auth" options={{ headerShown: false }} />
+              )}
+              <Stack.Screen name="+not-found" />
+            </Stack>
+          </ThemeProvider>
+        </NetworkProvider>
+      </Animated.View>
+    </GestureHandlerRootView>
   );
 }
